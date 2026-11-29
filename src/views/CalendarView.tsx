@@ -62,6 +62,13 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ roomId }) => {
     setSelectedDay({ number: dayNumber, content });
   };
 
+  const handleResetProgress = () => {
+    if (confirm('¿Reiniciar todos los regalos abiertos para volver a abrirlos?')) {
+      setOpenedDays({});
+      localStorage.removeItem(`adviento_opened_${roomId}`);
+    }
+  };
+
   const handleToggleTestMode = () => {
     const next = !testMode;
     setTestMode(next);
@@ -137,6 +144,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ roomId }) => {
         testMode={testMode}
         onToggleTestMode={handleToggleTestMode}
         roomId={roomId}
+        onResetProgress={totalOpened > 0 ? handleResetProgress : undefined}
       />
 
       <div className="w-full text-center pt-2 pb-1 relative z-10 flex-shrink-0 select-none">

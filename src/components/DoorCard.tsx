@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Lock } from 'lucide-react';
 import { DayContent } from '../types';
 import { GiftSpec } from './giftLayout';
+import { playLidPopSound } from '../utils/soundEffects';
 
 interface DoorCardProps {
   dayNumber: number;
@@ -128,6 +129,7 @@ export const DoorCard: React.FC<DoorCardProps> = ({
     if (isUnlocked) {
       if (!isOpened) {
         setAnimatingLid(true);
+        playLidPopSound();
         setTimeout(() => {
           setAnimatingLid(false);
           onOpen();
@@ -146,6 +148,7 @@ export const DoorCard: React.FC<DoorCardProps> = ({
       if (isUnlocked) {
         if (!isOpened) {
           setAnimatingLid(true);
+          playLidPopSound();
           setTimeout(() => {
             setAnimatingLid(false);
             onOpen();
@@ -288,14 +291,12 @@ export const DoorCard: React.FC<DoorCardProps> = ({
       onClick={handleClick}
       onKeyDown={handleKeyDown}
       aria-label={`Día ${dayNumber}, ${isOpened ? 'abierto' : isToday ? 'disponible hoy' : isUnlocked ? 'disponible' : 'bloqueado'}`}
-      className={`group relative w-full h-full min-h-[70px] sm:min-h-[82px] text-left cursor-pointer select-none transition-transform duration-300 transform-gpu hover:-translate-y-1 hover:scale-[1.01] active:translate-y-0 focus-ring shadow-gift hover:shadow-giftHover ${
-        !isUnlocked ? 'brightness-90 hover:brightness-100' : ''
-      }`}
+      className={`group relative w-full h-full min-h-[70px] sm:min-h-[82px] text-left cursor-pointer select-none transition-transform duration-300 transform-gpu hover:-translate-y-1 hover:scale-[1.01] active:translate-y-0 focus-ring shadow-gift hover:shadow-giftHover ${!isUnlocked ? 'brightness-90 hover:brightness-100' : ''
+        }`}
     >
       <div
-        className={`relative w-full h-full min-h-[70px] sm:min-h-[82px] rounded-[10px] sm:rounded-card p-2 sm:p-2.5 flex flex-col justify-center items-center z-0 overflow-hidden ${
-          theme.innerBg
-        }`}
+        className={`relative w-full h-full min-h-[70px] sm:min-h-[82px] rounded-[10px] sm:rounded-card p-2 sm:p-2.5 flex flex-col justify-center items-center z-0 overflow-hidden ${theme.innerBg
+          }`}
       >
         <div className="absolute inset-0 pointer-events-none opacity-40 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-[#fff8ed] via-[#ebd7be] to-[#d8bea0]" />
 
@@ -308,9 +309,8 @@ export const DoorCard: React.FC<DoorCardProps> = ({
         </div>
 
         <div
-          className={`relative z-10 w-full flex items-center justify-center ${
-            animatingLid ? 'animate-analogue-reveal' : ''
-          }`}
+          className={`relative z-10 w-full flex items-center justify-center ${animatingLid ? 'animate-analogue-reveal' : ''
+            }`}
         >
           <AnalogRevealedItem surprise={surprise} dayNumber={dayNumber} />
         </div>
@@ -318,22 +318,18 @@ export const DoorCard: React.FC<DoorCardProps> = ({
 
       {!isOpened && (
         <div
-          className={`absolute inset-0 z-20 rounded-[10px] sm:rounded-card flex flex-col justify-between overflow-visible ${
-            theme.cardBg
-          } ${theme.border} border ${
-            isToday ? 'ring-2 ring-white shadow-today animate-pulse' : ''
-          } ${animatingLid ? 'animate-analogue-lid pointer-events-none' : ''}`}
+          className={`absolute inset-0 z-20 rounded-[10px] sm:rounded-card flex flex-col justify-between overflow-visible ${theme.cardBg
+            } ${theme.border} border ${isToday ? 'ring-2 ring-white shadow-today animate-pulse' : ''
+            } ${animatingLid ? 'animate-analogue-lid pointer-events-none' : ''}`}
         >
           <div
-            className={`absolute top-0 bottom-0 left-1/2 -translate-x-1/2 ${
-              isDay24 ? 'w-5 sm:w-7' : 'w-2.5 sm:w-3.5'
-            } ${theme.ribbonV} z-0 pointer-events-none shadow-[inset_0_0_2px_rgba(0,0,0,0.2)]`}
+            className={`absolute top-0 bottom-0 left-1/2 -translate-x-1/2 ${isDay24 ? 'w-5 sm:w-7' : 'w-2.5 sm:w-3.5'
+              } ${theme.ribbonV} z-0 pointer-events-none shadow-[inset_0_0_2px_rgba(0,0,0,0.2)]`}
           />
 
           <div
-            className={`absolute left-0 right-0 top-1/2 -translate-y-1/2 ${
-              isDay24 ? 'h-5 sm:h-7' : 'h-2.5 sm:h-3.5'
-            } ${theme.ribbonH} z-0 pointer-events-none shadow-[inset_0_0_2px_rgba(0,0,0,0.2)]`}
+            className={`absolute left-0 right-0 top-1/2 -translate-y-1/2 ${isDay24 ? 'h-5 sm:h-7' : 'h-2.5 sm:h-3.5'
+              } ${theme.ribbonH} z-0 pointer-events-none shadow-[inset_0_0_2px_rgba(0,0,0,0.2)]`}
           />
 
           <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-10 pointer-events-none transition-transform duration-300 group-hover:scale-110">
@@ -393,9 +389,8 @@ export const DoorCard: React.FC<DoorCardProps> = ({
 
           <div className="relative z-10 p-2 sm:p-2.5 flex items-start justify-between">
             <span
-              className={`font-serif leading-none select-none font-bold italic tracking-tight drop-shadow-sm ${
-                isDay24 ? 'text-3xl sm:text-4xl text-[#2a1700]' : `text-xl sm:text-2xl ${theme.numberColor}`
-              }`}
+              className={`font-serif leading-none select-none font-bold italic tracking-tight drop-shadow-sm ${isDay24 ? 'text-3xl sm:text-4xl text-[#2a1700]' : `text-xl sm:text-2xl ${theme.numberColor}`
+                }`}
             >
               {dayNumber}
             </span>

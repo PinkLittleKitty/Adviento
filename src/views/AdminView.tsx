@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import {
   Plus, Trash2, Copy, Check, Save, Settings,
   Lock, KeyRound, Image, Music, Ticket, HelpCircle,
-  FileText, Database, Download, Upload, ChevronLeft, ChevronRight, Eye, ExternalLink, Globe, LogOut, Users, Shield
+  FileText, Database, Download, Upload, Eye, Globe, LogOut, Users
 } from 'lucide-react';
 import { RoomConfig, DayContent, ContentType, AdminAuthSession } from '../types';
 import {
@@ -14,6 +14,7 @@ import { createBlankRoom } from '../services/defaultData';
 import { Navbar } from '../components/Navbar';
 import { SnowEffect } from '../components/SnowEffect';
 import { getTimezone, setTimezone, COMMON_TIMEZONES } from '../services/timeService';
+import { compressImageFile } from '../utils/imageCompressor';
 
 export const AdminView: React.FC = () => {
   const [authSession, setAuthSession] = useState<AdminAuthSession | null>(() => getAdminAuthSession());
@@ -108,46 +109,46 @@ export const AdminView: React.FC = () => {
     });
 
     return () => unsub();
-}, [authSession]);
+  }, [authSession]);
 
-const visibleRooms: Record<string, RoomConfig> = isMasterAdmin
-  ? rooms
-  : authSession?.roomId && rooms[authSession.roomId]
-    ? { [authSession.roomId]: rooms[authSession.roomId] }
-    : rooms;
+  const visibleRooms: Record<string, RoomConfig> = isMasterAdmin
+    ? rooms
+    : authSession?.roomId && rooms[authSession.roomId]
+      ? { [authSession.roomId]: rooms[authSession.roomId] }
+      : rooms;
 
-const currentRoom = visibleRooms[activeRoomId] || rooms[activeRoomId] || null;
+  const currentRoom = visibleRooms[activeRoomId] || rooms[activeRoomId] || null;
 
-useEffect(() => {
-  if (currentRoom) {
-    setRoomEditPinInput(currentRoom.editPin || '');
-    const dayData = currentRoom.days[activeDayNum];
-    setEditTitle(dayData?.title || '');
-    setEditMessage(dayData?.message || '');
-    setEditSurpriseType(dayData?.surpriseType || 'letter');
-    setEditImageUrl(dayData?.imageUrl || '');
-    setEditYoutubeUrl(dayData?.youtubeUrl || '');
-    setEditCouponText(dayData?.couponText || '');
-    setEditCouponCount(dayData?.couponCount || '1+');
-    setEditRiddleQuestion(dayData?.riddleQuestion || '');
-    setEditRiddleOptions(dayData?.riddleOptions ? dayData.riddleOptions.join('\n') : '');
-    setEditRiddleAnswer(dayData?.riddleAnswer || '');
-  }
+  useEffect(() => {
+    if (currentRoom) {
+      setRoomEditPinInput(currentRoom.editPin || '');
+      const dayData = currentRoom.days[activeDayNum];
+      setEditTitle(dayData?.title || '');
+      setEditMessage(dayData?.message || '');
+      setEditSurpriseType(dayData?.surpriseType || 'letter');
+      setEditImageUrl(dayData?.imageUrl || '');
+      setEditYoutubeUrl(dayData?.youtubeUrl || '');
+      setEditCouponText(dayData?.couponText || '');
+      setEditCouponCount(dayData?.couponCount || '1+');
+      setEditRiddleQuestion(dayData?.riddleQuestion || '');
+      setEditRiddleOptions(dayData?.riddleOptions ? dayData.riddleOptions.join('\n') : '');
+      setEditRiddleAnswer(dayData?.riddleAnswer || '');
+    }
   }, [activeRoomId, activeDayNum, currentRoom]);
 
-useEffect(() => {
-  const handleKeyDown = (e: KeyboardEvent) => {
-    if ((e.ctrlKey || e.metaKey) && e.key === 's') {
-      e.preventDefault();
-      handleSaveDay();
-    }
-  };
-  window.addEventListener('keydown', handleKeyDown);
-  return () => window.removeEventListener('keydown', handleKeyDown);
-}, [activeRoomId, activeDayNum, editTitle, editMessage, editSurpriseType, editImageUrl, editYoutubeUrl, editCouponText, editRiddleQuestion, editRiddleAnswer, rooms]);
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 's') {
+        e.preventDefault();
+        handleSaveDay();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [activeRoomId, activeDayNum, editTitle, editMessage, editSurpriseType, editImageUrl, editYoutubeUrl, editCouponText, editRiddleQuestion, editRiddleAnswer, rooms]);
 
-const handleLogin = (e: React.FormEvent) => {
-  e.preventDefault();
+  const handleLogin = (e: React.FormEvent) => {
+    e.preventDefault();
     const hash = window.location.hash || '';
     const qIndex = hash.indexOf('?');
     const params = qIndex !== -1 ? new URLSearchParams(hash.slice(qIndex)) : new URLSearchParams();
@@ -253,16 +254,21 @@ const handleLogin = (e: React.FormEvent) => {
     setTimeout(() => setSaveToast(false), 2000);
   };
 
-  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const base64 = event.target?.result as string;
-      setEditImageUrl(base64);
-    };
-    reader.readAsDataURL(file);
+    try {
+      const compressed = await compressImageFile(file);
+      setEditImageUrl(compressed);
+    } catch {
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        const base64 = event.target?.result as string;
+        setEditImageUrl(base64);
+      };
+      reader.readAsDataURL(file);
+    }
   };
 
   const handleCreateRoom = async (e: React.FormEvent) => {
@@ -703,64 +709,64 @@ const handleLogin = (e: React.FormEvent) => {
             </div>
           </div>
 
-            <div className="space-y-4">
-              <div>
-                  <label htmlFor="day-title" className="block text-xs font-medium text-secondary mb-1">
-                    Título del día (opcional)
-                  </label>
-                  <input
-                    id="day-title"
-                    type="text"
-                    value={editTitle}
-                    onChange={(e) => setEditTitle(e.target.value)}
-                    placeholder={`Ej. Día ${activeDayNum}`}
-                    className="w-full h-9 bg-canvas text-primary border border-borderSubtle rounded-subtle px-3 text-xs focus-ring"
-                  />
-              </div>
+          <div className="space-y-4">
+            <div>
+              <label htmlFor="day-title" className="block text-xs font-medium text-secondary mb-1">
+                Título del día (opcional)
+              </label>
+              <input
+                id="day-title"
+                type="text"
+                value={editTitle}
+                onChange={(e) => setEditTitle(e.target.value)}
+                placeholder={`Ej. Día ${activeDayNum}`}
+                className="w-full h-9 bg-canvas text-primary border border-borderSubtle rounded-subtle px-3 text-xs focus-ring"
+              />
+            </div>
 
-              <div>
-                  <label className="block text-xs font-medium text-secondary mb-1.5">
-                    Tipo de sorpresa
-                  </label>
-                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-                    {[
-                      { type: 'letter', label: 'Carta', icon: FileText },
-                      { type: 'coupon', label: 'Cupón', icon: Ticket },
-                      { type: 'photo', label: 'Foto', icon: Image },
-                      { type: 'music', label: 'Música', icon: Music },
-                      { type: 'riddle', label: 'Trivia', icon: HelpCircle },
-                    ].map(({ type, label, icon: Icon }) => (
-                      <button
-                        key={type}
-                        type="button"
-                        onClick={() => setEditSurpriseType(type as ContentType)}
-                        className={`h-9 px-3 rounded-subtle border text-xs font-medium flex items-center justify-center gap-2 transition-all cursor-pointer focus-ring ${editSurpriseType === type
-                            ? 'bg-crimson/20 border-crimson text-primary font-semibold'
-                            : 'bg-canvas border-borderSubtle text-muted hover:text-secondary'
-                          }`}
-                      >
-                        <Icon className="w-3.5 h-3.5 stroke-[1.5]" />
-                        <span>{label}</span>
-                      </button>
-                    ))}
-                  </div>
+            <div>
+              <label className="block text-xs font-medium text-secondary mb-1.5">
+                Tipo de sorpresa
+              </label>
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                {[
+                  { type: 'letter', label: 'Carta', icon: FileText },
+                  { type: 'coupon', label: 'Cupón', icon: Ticket },
+                  { type: 'photo', label: 'Foto', icon: Image },
+                  { type: 'music', label: 'Música', icon: Music },
+                  { type: 'riddle', label: 'Trivia', icon: HelpCircle },
+                ].map(({ type, label, icon: Icon }) => (
+                  <button
+                    key={type}
+                    type="button"
+                    onClick={() => setEditSurpriseType(type as ContentType)}
+                    className={`h-9 px-3 rounded-subtle border text-xs font-medium flex items-center justify-center gap-2 transition-all cursor-pointer focus-ring ${editSurpriseType === type
+                      ? 'bg-crimson/20 border-crimson text-primary font-semibold'
+                      : 'bg-canvas border-borderSubtle text-muted hover:text-secondary'
+                      }`}
+                  >
+                    <Icon className="w-3.5 h-3.5 stroke-[1.5]" />
+                    <span>{label}</span>
+                  </button>
+                ))}
               </div>
+            </div>
 
-              <div>
-                <label htmlFor="day-message" className="block text-xs font-medium text-secondary mb-1">
-                  Mensaje o dedicatoria
-                </label>
-                <textarea
-                  id="day-message"
-                  rows={4}
-                  value={editMessage}
-                  onChange={(e) => setEditMessage(e.target.value)}
-                  placeholder="Escribe tu mensaje para este día..."
-                  className="w-full bg-canvas text-primary border border-borderSubtle rounded-subtle p-3 text-xs leading-relaxed focus-ring"
-                />
-              </div>
+            <div>
+              <label htmlFor="day-message" className="block text-xs font-medium text-secondary mb-1">
+                Mensaje o dedicatoria
+              </label>
+              <textarea
+                id="day-message"
+                rows={4}
+                value={editMessage}
+                onChange={(e) => setEditMessage(e.target.value)}
+                placeholder="Escribe tu mensaje para este día..."
+                className="w-full bg-canvas text-primary border border-borderSubtle rounded-subtle p-3 text-xs leading-relaxed focus-ring"
+              />
+            </div>
 
-                    {editSurpriseType === 'coupon' && (
+            {editSurpriseType === 'coupon' && (
               <div className="p-4 rounded-card bg-canvas border border-borderSubtle space-y-3">
                 <span className="text-xs text-[#eed08f] font-medium flex items-center gap-1.5">
                   <Ticket className="w-3.5 h-3.5 stroke-[1.5]" />
@@ -797,145 +803,145 @@ const handleLogin = (e: React.FormEvent) => {
               </div>
             )}
 
-              {editSurpriseType === 'photo' && (
-                <div className="p-4 rounded-card bg-canvas border border-borderSubtle space-y-3">
-                      <span className="text-xs text-[#eed08f] font-medium flex items-center gap-1.5">
-                        <Image className="w-3.5 h-3.5 stroke-[1.5]" />
-                        <span>Foto del día</span>
-                      </span>
-                      <div>
-                        <label htmlFor="photo-url" className="block text-[11px] text-muted mb-1">
-                          URL de la foto o sube un archivo
-                        </label>
-                        <div className="flex gap-2">
-                          <input
-                            id="photo-url"
-                            type="text"
-                            value={editImageUrl}
-                            onChange={(e) => setEditImageUrl(e.target.value)}
-                            placeholder="https://ejemplo.com/foto.jpg"
-                            className="flex-1 h-8 bg-surface text-primary border border-borderSubtle rounded-subtle px-2.5 text-xs focus-ring"
-                          />
-                          <label className="h-8 px-3 rounded-subtle bg-surfaceRaised hover:bg-surfaceHighlight border border-borderSubtle text-xs text-secondary hover:text-primary flex items-center gap-1.5 cursor-pointer focus-ring">
-                            <Upload className="w-3 h-3 stroke-[1.5]" />
-                            <span>Subir</span>
-                            <input type="file" accept="image/*" onChange={handleImageUpload} className="hidden" />
-                          </label>
-                        </div>
-                      </div>
-                      {editImageUrl && (
-                          <div className="w-32 h-24 rounded-subtle overflow-hidden border border-borderSubtle bg-black/40">
-                            <img src={editImageUrl} alt="Vista previa" className="w-full h-full object-cover" />
-                          </div>
+            {editSurpriseType === 'photo' && (
+              <div className="p-4 rounded-card bg-canvas border border-borderSubtle space-y-3">
+                <span className="text-xs text-[#eed08f] font-medium flex items-center gap-1.5">
+                  <Image className="w-3.5 h-3.5 stroke-[1.5]" />
+                  <span>Foto del día</span>
+                </span>
+                <div>
+                  <label htmlFor="photo-url" className="block text-[11px] text-muted mb-1">
+                    URL de la foto o sube un archivo
+                  </label>
+                  <div className="flex gap-2">
+                    <input
+                      id="photo-url"
+                      type="text"
+                      value={editImageUrl}
+                      onChange={(e) => setEditImageUrl(e.target.value)}
+                      placeholder="https://ejemplo.com/foto.jpg"
+                      className="flex-1 h-8 bg-surface text-primary border border-borderSubtle rounded-subtle px-2.5 text-xs focus-ring"
+                    />
+                    <label className="h-8 px-3 rounded-subtle bg-surfaceRaised hover:bg-surfaceHighlight border border-borderSubtle text-xs text-secondary hover:text-primary flex items-center gap-1.5 cursor-pointer focus-ring">
+                      <Upload className="w-3 h-3 stroke-[1.5]" />
+                      <span>Subir</span>
+                      <input type="file" accept="image/*" onChange={handleImageUpload} className="hidden" />
+                    </label>
+                  </div>
+                </div>
+                {editImageUrl && (
+                  <div className="w-32 h-24 rounded-subtle overflow-hidden border border-borderSubtle bg-black/40">
+                    <img src={editImageUrl} alt="Vista previa" className="w-full h-full object-cover" />
+                  </div>
                 )}
-                        </div>
-                      )}
-
-                      {editSurpriseType === 'music' && (
-                        <div className="p-4 rounded-card bg-canvas border border-borderSubtle space-y-3">
-                            <span className="text-xs text-[#eed08f] font-medium flex items-center gap-1.5">
-                              <Music className="w-3.5 h-3.5 stroke-[1.5]" />
-                              <span>Canción de YouTube</span>
-                            </span>
-                            <div>
-                              <label htmlFor="youtube-url" className="block text-[11px] text-muted mb-1">
-                                Enlace de YouTube
-                              </label>
-                              <input
-                                id="youtube-url"
-                                type="text"
-                                value={editYoutubeUrl}
-                                onChange={(e) => setEditYoutubeUrl(e.target.value)}
-                                placeholder="https://www.youtube.com/watch?v=..."
-                                className="w-full h-8 bg-surface text-primary border border-borderSubtle rounded-subtle px-2.5 text-xs focus-ring"
-                              />
-                            </div>
-                          </div>
+              </div>
             )}
 
-                          {editSurpriseType === 'riddle' && (
-                            <div className="p-4 rounded-card bg-canvas border border-borderSubtle space-y-3">
-                              <span className="text-xs text-[#eed08f] font-medium flex items-center gap-1.5">
-                                <HelpCircle className="w-3.5 h-3.5 stroke-[1.5]" />
-                                <span>Trivia o Adivinanza</span>
-                              </span>
-                              <div>
-                                  <label htmlFor="riddle-q" className="block text-[11px] text-muted mb-1">
-                                    Pregunta
-                                  </label>
-                                  <input
-                                    id="riddle-q"
-                                    type="text"
-                                    value={editRiddleQuestion}
-                                    onChange={(e) => setEditRiddleQuestion(e.target.value)}
-                                    placeholder="Ej. ¿En qué lugar nos dimos el primer abrazo?"
-                                    className="w-full h-8 bg-surface text-primary border border-borderSubtle rounded-subtle px-2.5 text-xs focus-ring"
-                                  />
-                              </div>
-                              <div>
-                                  <label htmlFor="riddle-opts" className="block text-[11px] text-muted mb-1">
-                                    Opciones de respuesta (una por línea)
-                                  </label>
-                                  <textarea
-                                    id="riddle-opts"
-                                    rows={3}
-                                    value={editRiddleOptions}
-                                    onChange={(e) => setEditRiddleOptions(e.target.value)}
-                                    placeholder="Opción A&#10;Opción B&#10;Opción C"
-                                    className="w-full bg-surface text-primary border border-borderSubtle rounded-subtle p-2 text-xs focus-ring"
-                                  />
-                              </div>
-                              <div>
-                                  <label htmlFor="riddle-ans" className="block text-[11px] text-muted mb-1">
-                                    Respuesta correcta (debe coincidir exactamente con una de las opciones)
-                                  </label>
-                                  <input
-                                    id="riddle-ans"
-                                    type="text"
-                                    value={editRiddleAnswer}
-                                    onChange={(e) => setEditRiddleAnswer(e.target.value)}
-                                    placeholder="Opción correcta"
-                                    className="w-full h-8 bg-surface text-primary border border-borderSubtle rounded-subtle px-2.5 text-xs focus-ring"
-                                  />
-                              </div>
-                            </div>
-                          )}
-                        </div>
+            {editSurpriseType === 'music' && (
+              <div className="p-4 rounded-card bg-canvas border border-borderSubtle space-y-3">
+                <span className="text-xs text-[#eed08f] font-medium flex items-center gap-1.5">
+                  <Music className="w-3.5 h-3.5 stroke-[1.5]" />
+                  <span>Canción de YouTube</span>
+                </span>
+                <div>
+                  <label htmlFor="youtube-url" className="block text-[11px] text-muted mb-1">
+                    Enlace de YouTube
+                  </label>
+                  <input
+                    id="youtube-url"
+                    type="text"
+                    value={editYoutubeUrl}
+                    onChange={(e) => setEditYoutubeUrl(e.target.value)}
+                    placeholder="https://www.youtube.com/watch?v=..."
+                    className="w-full h-8 bg-surface text-primary border border-borderSubtle rounded-subtle px-2.5 text-xs focus-ring"
+                  />
+                </div>
+              </div>
+            )}
+
+            {editSurpriseType === 'riddle' && (
+              <div className="p-4 rounded-card bg-canvas border border-borderSubtle space-y-3">
+                <span className="text-xs text-[#eed08f] font-medium flex items-center gap-1.5">
+                  <HelpCircle className="w-3.5 h-3.5 stroke-[1.5]" />
+                  <span>Trivia o Adivinanza</span>
+                </span>
+                <div>
+                  <label htmlFor="riddle-q" className="block text-[11px] text-muted mb-1">
+                    Pregunta
+                  </label>
+                  <input
+                    id="riddle-q"
+                    type="text"
+                    value={editRiddleQuestion}
+                    onChange={(e) => setEditRiddleQuestion(e.target.value)}
+                    placeholder="Ej. ¿En qué lugar nos dimos el primer abrazo?"
+                    className="w-full h-8 bg-surface text-primary border border-borderSubtle rounded-subtle px-2.5 text-xs focus-ring"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="riddle-opts" className="block text-[11px] text-muted mb-1">
+                    Opciones de respuesta (una por línea)
+                  </label>
+                  <textarea
+                    id="riddle-opts"
+                    rows={3}
+                    value={editRiddleOptions}
+                    onChange={(e) => setEditRiddleOptions(e.target.value)}
+                    placeholder="Opción A&#10;Opción B&#10;Opción C"
+                    className="w-full bg-surface text-primary border border-borderSubtle rounded-subtle p-2 text-xs focus-ring"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="riddle-ans" className="block text-[11px] text-muted mb-1">
+                    Respuesta correcta (debe coincidir exactamente con una de las opciones)
+                  </label>
+                  <input
+                    id="riddle-ans"
+                    type="text"
+                    value={editRiddleAnswer}
+                    onChange={(e) => setEditRiddleAnswer(e.target.value)}
+                    placeholder="Opción correcta"
+                    className="w-full h-8 bg-surface text-primary border border-borderSubtle rounded-subtle px-2.5 text-xs focus-ring"
+                  />
+                </div>
+              </div>
+            )}
+          </div>
         </div>
-                  </div>
+      </div>
 
-                    {saveToast && (
-                      <div
-                        role="status"
-                        aria-live="polite"
-                        className="fixed bottom-6 right-6 z-50 p-3.5 rounded-card bg-[#1a0408] border border-[#e8bc66]/50 text-white shadow-modal flex items-center gap-2 animate-in fade-in"
-                      >
-                        <Check className="w-4 h-4 text-emerald-400 stroke-[2]" />
-                        <span className="text-xs font-medium">Cambios guardados con éxito</span>
-                      </div>
-                    )}
+      {saveToast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-6 right-6 z-50 p-3.5 rounded-card bg-[#1a0408] border border-[#e8bc66]/50 text-white shadow-modal flex items-center gap-2 animate-in fade-in"
+        >
+          <Check className="w-4 h-4 text-emerald-400 stroke-[2]" />
+          <span className="text-xs font-medium">Cambios guardados con éxito</span>
+        </div>
+      )}
 
-                    {showCollaboratorModal && isMasterAdmin && currentRoom && (
-                      <div
-                        role="dialog"
-                        aria-modal="true"
-                        aria-labelledby="collaborator-modal-title"
-                        className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-canvas/80 backdrop-blur-sm animate-in fade-in duration-150"
-                      >
-                        <div className="max-w-md w-full bg-surface border border-borderMedium rounded-panel p-6 sm:p-7 shadow-modal space-y-4">
-                          <div className="flex items-center gap-2.5">
-                            <div className="w-8 h-8 rounded-full bg-[#e8bc66]/10 border border-[#e8bc66]/30 flex items-center justify-center text-[#eed08f]">
-                              <Users className="w-4 h-4 stroke-[1.5]" />
-                            </div>
-                            <div>
-                              <h3 id="collaborator-modal-title" className="text-base font-serif font-medium text-primary">
-                                Acceso de Colaborador
-                              </h3>
-                              <p className="text-xs text-muted">
-                                Sala: <strong className="text-primary">{currentRoom.name}</strong> ({activeRoomId})
-                              </p>
-                            </div>
-                          </div>
+      {showCollaboratorModal && isMasterAdmin && currentRoom && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="collaborator-modal-title"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-canvas/80 backdrop-blur-sm animate-in fade-in duration-150"
+        >
+          <div className="max-w-md w-full bg-surface border border-borderMedium rounded-panel p-6 sm:p-7 shadow-modal space-y-4">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-full bg-[#e8bc66]/10 border border-[#e8bc66]/30 flex items-center justify-center text-[#eed08f]">
+                <Users className="w-4 h-4 stroke-[1.5]" />
+              </div>
+              <div>
+                <h3 id="collaborator-modal-title" className="text-base font-serif font-medium text-primary">
+                  Acceso de Colaborador
+                </h3>
+                <p className="text-xs text-muted">
+                  Sala: <strong className="text-primary">{currentRoom.name}</strong> ({activeRoomId})
+                </p>
+              </div>
+            </div>
 
             <div className="p-3.5 rounded-card bg-canvas border border-borderSubtle space-y-2.5">
               <span className="text-xs text-secondary font-medium block">
@@ -1011,237 +1017,237 @@ const handleLogin = (e: React.FormEvent) => {
               </button>
             </div>
           </div>
-                        </div>
-                    )}
-
-                      { showNewRoomModal && isMasterAdmin && (
-                        <div
-                          role="dialog"
-                          aria-modal="true"
-                          aria-labelledby="new-room-modal-title"
-                          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-canvas/80 backdrop-blur-sm animate-in fade-in duration-150"
-                        >
-                              <div className="max-w-md w-full bg-surface border border-borderMedium rounded-panel p-6 sm:p-7 shadow-modal space-y-4">
-                                <h3 id="new-room-modal-title" className="text-base font-serif font-medium text-primary">
-                                  Crear nueva sala de calendario
-                                </h3>
-
-                                  <form onSubmit={handleCreateRoom} className="space-y-3.5">
-                                    <div>
-                                      <label htmlFor="new-room-id" className="block text-xs text-muted font-medium mb-1.5">
-                                        Identificador de la sala (código para la URL)
-                                      </label>
-                                      <input
-                                        id="new-room-id"
-                                        type="text"
-                                        required
-                                        value={newRoomId}
-                                        onChange={(e) => setNewRoomId(e.target.value)}
-                                        placeholder="Ej. mama, carlos, familia"
-                                        className="w-full h-9 bg-canvas text-primary border border-borderSubtle rounded-subtle px-3 text-xs font-mono focus-ring"
-                                      />
-                                    </div>
-
-                                    <div>
-                                      <label htmlFor="new-room-recipient" className="block text-xs text-muted font-medium mb-1.5">
-                                        Nombre del destinatario
-                                      </label>
-                                      <input
-                                        id="new-room-recipient"
-                                        type="text"
-                                        required
-                                        value={newRoomRecipient}
-                                        onChange={(e) => setNewRoomRecipient(e.target.value)}
-                                        placeholder="Ej. Mamá"
-                                        className="w-full h-9 bg-canvas text-primary border border-borderSubtle rounded-subtle px-3 text-xs focus-ring"
-                                      />
-                                    </div>
-
-                                    <div>
-                                      <label htmlFor="new-room-title" className="block text-xs text-muted font-medium mb-1.5">
-                                        Título del calendario
-                                      </label>
-                                      <input
-                                        id="new-room-title"
-                                        type="text"
-                                        value={newRoomName}
-                                        onChange={(e) => setNewRoomName(e.target.value)}
-                                        placeholder="Ej. Calendario de Mamá"
-                                        className="w-full h-9 bg-canvas text-primary border border-borderSubtle rounded-subtle px-3 text-xs focus-ring"
-                                      />
-                                    </div>
-
-                                    <div>
-                                      <label htmlFor="new-room-clone" className="block text-xs text-muted font-medium mb-1.5">
-                                        Copiar contenido inicial desde:
-                                      </label>
-                                      <select
-                                        id="new-room-clone"
-                                        value={cloneFromRoom}
-                                        onChange={(e) => setCloneFromRoom(e.target.value)}
-                                        className="w-full h-9 bg-canvas text-primary border border-borderSubtle rounded-subtle px-3 text-xs focus-ring cursor-pointer"
-                                      >
-                                        <option value="">Contenido predeterminado</option>
-                                        {Object.keys(rooms).map((id) => (
-                                          <option key={id} value={id}>
-                                            {rooms[id].name} ({id})
-                                          </option>
-                                        ))}
-                                      </select>
-                                    </div>
-
-                                    <div className="pt-3 flex justify-end gap-2 border-t border-borderSubtle">
-                                      <button
-                                        type="button"
-                                        onClick={() => setShowNewRoomModal(false)}
-                                        className="min-h-[36px] px-4 rounded-subtle bg-canvas hover:bg-surfaceRaised border border-borderSubtle text-xs text-muted hover:text-primary transition-colors cursor-pointer focus-ring"
-                                      >
-                                        Cancelar
-                                      </button>
-                                      <button
-                                        type="submit"
-                                        className="min-h-[36px] px-4 rounded-subtle bg-crimson hover:bg-crimson-hover text-white text-xs font-medium transition-colors cursor-pointer focus-ring"
-                                      >
-                                        Crear sala
-                                      </button>
-                                    </div>
-                                  </form>
-                              </div>
-                          </div>
+        </div>
       )}
 
-                            { showSettingsModal && isMasterAdmin && (
-                              <div
-                                role="dialog"
-                                aria-modal="true"
-                                aria-labelledby="settings-modal-title"
-                                className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-canvas/80 backdrop-blur-sm animate-in fade-in duration-150"
-                              >
-                                <div className="max-w-md w-full bg-surface border border-borderMedium rounded-panel p-6 sm:p-7 shadow-modal space-y-4">
-                                  <h3 id="settings-modal-title" className="text-base font-serif font-medium text-primary">
-                                    Configuración y respaldos
-                                  </h3>
+      {showNewRoomModal && isMasterAdmin && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="new-room-modal-title"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-canvas/80 backdrop-blur-sm animate-in fade-in duration-150"
+        >
+          <div className="max-w-md w-full bg-surface border border-borderMedium rounded-panel p-6 sm:p-7 shadow-modal space-y-4">
+            <h3 id="new-room-modal-title" className="text-base font-serif font-medium text-primary">
+              Crear nueva sala de calendario
+            </h3>
 
-                                  <div className="p-3.5 rounded-card bg-canvas border border-borderSubtle space-y-2">
-                                    <span className="text-xs text-secondary block font-medium flex items-center gap-1.5">
-                                      <KeyRound className="w-3.5 h-3.5 stroke-[1.5]" />
-                                      <span>Cambiar PIN maestro de administración</span>
-                                    </span>
-                                    <div className="flex gap-2">
-                                      <input
-                                        type="password"
-                                        value={newPin}
-                                        onChange={(e) => setNewPin(e.target.value)}
-                                        placeholder="Nuevo PIN (mínimo 4 dígitos)"
-                                        className="flex-1 h-8 bg-surface text-primary border border-borderSubtle rounded-subtle px-2.5 text-xs font-mono focus-ring"
-                                      />
-                                      <button
-                                        type="button"
-                                        onClick={handleSavePin}
-                                        className="h-8 px-3 rounded-subtle bg-surfaceRaised hover:bg-surfaceHighlight border border-borderSubtle text-xs text-secondary hover:text-primary transition-colors cursor-pointer focus-ring"
-                                      >
-                                        Guardar
-                                      </button>
-                                    </div>
-                                  </div>
+            <form onSubmit={handleCreateRoom} className="space-y-3.5">
+              <div>
+                <label htmlFor="new-room-id" className="block text-xs text-muted font-medium mb-1.5">
+                  Identificador de la sala (código para la URL)
+                </label>
+                <input
+                  id="new-room-id"
+                  type="text"
+                  required
+                  value={newRoomId}
+                  onChange={(e) => setNewRoomId(e.target.value)}
+                  placeholder="Ej. mama, carlos, familia"
+                  className="w-full h-9 bg-canvas text-primary border border-borderSubtle rounded-subtle px-3 text-xs font-mono focus-ring"
+                />
+              </div>
 
-                                  <div className="p-3.5 rounded-card bg-canvas border border-borderSubtle space-y-2">
-                                    <span className="text-xs text-secondary block font-medium flex items-center gap-1.5">
-                                      <Globe className="w-3.5 h-3.5 stroke-[1.5]" />
-                                      <span>Zona horaria del calendario</span>
-                                    </span>
-                                    <p className="text-[11px] text-muted leading-relaxed">
-                                      Define a qué medianoche local se desbloquean los días y el conteo regresivo a Navidad.
-                                    </p>
-                                    <div className="flex gap-2 items-center">
-                                      <select
-                                        value={selectedTz}
-                                        onChange={(e) => {
-                                          const tz = e.target.value;
-                                          setSelectedTz(tz);
-                                          setTimezone(tz);
-                                          setTzSavedNotice(true);
-                                          setTimeout(() => setTzSavedNotice(false), 2000);
-                                        }}
-                                        className="flex-1 h-8 bg-surface text-primary border border-borderSubtle rounded-subtle px-2.5 text-xs focus-ring"
-                                      >
-                                        {COMMON_TIMEZONES.map((tz) => (
-                                          <option key={tz.value} value={tz.value}>
-                                            {tz.label}
-                                          </option>
-                                        ))}
-                                      </select>
-                                      {tzSavedNotice && (
-                                        <span className="text-xs text-emerald-400 flex items-center gap-1 font-medium whitespace-nowrap animate-in fade-in">
-                                          <Check className="w-3.5 h-3.5 stroke-[1.5]" />
-                                          <span>Guardada</span>
-                                        </span>
-                                      )}
-                                    </div>
-                                  </div>
+              <div>
+                <label htmlFor="new-room-recipient" className="block text-xs text-muted font-medium mb-1.5">
+                  Nombre del destinatario
+                </label>
+                <input
+                  id="new-room-recipient"
+                  type="text"
+                  required
+                  value={newRoomRecipient}
+                  onChange={(e) => setNewRoomRecipient(e.target.value)}
+                  placeholder="Ej. Mamá"
+                  className="w-full h-9 bg-canvas text-primary border border-borderSubtle rounded-subtle px-3 text-xs focus-ring"
+                />
+              </div>
 
-                                  <div className="p-3.5 rounded-card bg-canvas border border-borderSubtle space-y-2">
-                                    <span className="text-xs text-secondary block font-medium flex items-center gap-1.5">
-                                      <Database className="w-3.5 h-3.5 stroke-[1.5]" />
-                                      <span>Copia de seguridad en archivo</span>
-                                    </span>
-                                    <div className="flex gap-2">
-                                      <button
-                                        type="button"
-                                        onClick={handleExport}
-                                        className="h-8 px-2.5 rounded-subtle bg-surfaceRaised hover:bg-surfaceHighlight border border-borderSubtle text-xs text-secondary hover:text-primary flex items-center gap-1.5 transition-colors cursor-pointer focus-ring"
-                                      >
-                                        <Download className="w-3 h-3 stroke-[1.5]" />
-                                        <span>Exportar JSON</span>
-                                      </button>
-                                      <label className="h-8 px-2.5 rounded-subtle bg-surfaceRaised hover:bg-surfaceHighlight border border-borderSubtle text-xs text-secondary hover:text-primary flex items-center gap-1.5 cursor-pointer focus-ring">
-                                        <Upload className="w-3 h-3 stroke-[1.5]" />
-                                        <span>Importar JSON</span>
-                                        <input type="file" accept=".json" onChange={handleImport} className="hidden" />
-                                      </label>
-                                    </div>
-                                  </div>
+              <div>
+                <label htmlFor="new-room-title" className="block text-xs text-muted font-medium mb-1.5">
+                  Título del calendario
+                </label>
+                <input
+                  id="new-room-title"
+                  type="text"
+                  value={newRoomName}
+                  onChange={(e) => setNewRoomName(e.target.value)}
+                  placeholder="Ej. Calendario de Mamá"
+                  className="w-full h-9 bg-canvas text-primary border border-borderSubtle rounded-subtle px-3 text-xs focus-ring"
+                />
+              </div>
 
-                                  <div className="p-3.5 rounded-card bg-canvas border border-borderSubtle space-y-2">
-                                    <span className="text-xs text-secondary block font-medium">
-                                      Sincronización en la nube (Firebase opcional)
-                                    </span>
-                                    <textarea
-                                      rows={3}
-                                      value={firebaseConfigText}
-                                      onChange={(e) => setFirebaseConfigText(e.target.value)}
-                                      placeholder='{"apiKey": "...", "projectId": "..."}'
-                                      className="w-full bg-surface text-primary border border-borderSubtle rounded-subtle p-2 text-xs font-mono focus-ring"
-                                    />
-                                    {firebaseStatus && <p className="text-xs text-muted">{firebaseStatus}</p>}
-                                    <button
-                                      type="button"
-                                      onClick={handleSaveFirebase}
-                                      className="h-8 px-3 rounded-subtle bg-surfaceRaised hover:bg-surfaceHighlight border border-borderSubtle text-xs text-secondary hover:text-primary transition-colors cursor-pointer focus-ring"
-                                    >
-                                      Guardar Firebase
-                                    </button>
-                                  </div>
+              <div>
+                <label htmlFor="new-room-clone" className="block text-xs text-muted font-medium mb-1.5">
+                  Copiar contenido inicial desde:
+                </label>
+                <select
+                  id="new-room-clone"
+                  value={cloneFromRoom}
+                  onChange={(e) => setCloneFromRoom(e.target.value)}
+                  className="w-full h-9 bg-canvas text-primary border border-borderSubtle rounded-subtle px-3 text-xs focus-ring cursor-pointer"
+                >
+                  <option value="">Contenido predeterminado</option>
+                  {Object.keys(rooms).map((id) => (
+                    <option key={id} value={id}>
+                      {rooms[id].name} ({id})
+                    </option>
+                  ))}
+                </select>
+              </div>
 
-                                  <div className="pt-2 flex justify-between items-center border-t border-borderSubtle">
-                                    <button
-                                      type="button"
-                                      onClick={handleLogout}
-                                      className="text-xs text-crimson hover:underline cursor-pointer"
-                                    >
-                                      Cerrar sesión
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => setShowSettingsModal(false)}
-                                      className="min-h-[34px] px-4 rounded-subtle bg-surfaceRaised hover:bg-surfaceHighlight border border-borderSubtle text-xs text-primary transition-colors cursor-pointer focus-ring"
-                                    >
-                                      Listo
-                                    </button>
-                                  </div>
-                                </div>
-                              </div>
-                            )}
-                        </div>
-                      );
+              <div className="pt-3 flex justify-end gap-2 border-t border-borderSubtle">
+                <button
+                  type="button"
+                  onClick={() => setShowNewRoomModal(false)}
+                  className="min-h-[36px] px-4 rounded-subtle bg-canvas hover:bg-surfaceRaised border border-borderSubtle text-xs text-muted hover:text-primary transition-colors cursor-pointer focus-ring"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  className="min-h-[36px] px-4 rounded-subtle bg-crimson hover:bg-crimson-hover text-white text-xs font-medium transition-colors cursor-pointer focus-ring"
+                >
+                  Crear sala
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {showSettingsModal && isMasterAdmin && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="settings-modal-title"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-canvas/80 backdrop-blur-sm animate-in fade-in duration-150"
+        >
+          <div className="max-w-md w-full bg-surface border border-borderMedium rounded-panel p-6 sm:p-7 shadow-modal space-y-4">
+            <h3 id="settings-modal-title" className="text-base font-serif font-medium text-primary">
+              Configuración y respaldos
+            </h3>
+
+            <div className="p-3.5 rounded-card bg-canvas border border-borderSubtle space-y-2">
+              <span className="text-xs text-secondary block font-medium flex items-center gap-1.5">
+                <KeyRound className="w-3.5 h-3.5 stroke-[1.5]" />
+                <span>Cambiar PIN maestro de administración</span>
+              </span>
+              <div className="flex gap-2">
+                <input
+                  type="password"
+                  value={newPin}
+                  onChange={(e) => setNewPin(e.target.value)}
+                  placeholder="Nuevo PIN (mínimo 4 dígitos)"
+                  className="flex-1 h-8 bg-surface text-primary border border-borderSubtle rounded-subtle px-2.5 text-xs font-mono focus-ring"
+                />
+                <button
+                  type="button"
+                  onClick={handleSavePin}
+                  className="h-8 px-3 rounded-subtle bg-surfaceRaised hover:bg-surfaceHighlight border border-borderSubtle text-xs text-secondary hover:text-primary transition-colors cursor-pointer focus-ring"
+                >
+                  Guardar
+                </button>
+              </div>
+            </div>
+
+            <div className="p-3.5 rounded-card bg-canvas border border-borderSubtle space-y-2">
+              <span className="text-xs text-secondary block font-medium flex items-center gap-1.5">
+                <Globe className="w-3.5 h-3.5 stroke-[1.5]" />
+                <span>Zona horaria del calendario</span>
+              </span>
+              <p className="text-[11px] text-muted leading-relaxed">
+                Define a qué medianoche local se desbloquean los días y el conteo regresivo a Navidad.
+              </p>
+              <div className="flex gap-2 items-center">
+                <select
+                  value={selectedTz}
+                  onChange={(e) => {
+                    const tz = e.target.value;
+                    setSelectedTz(tz);
+                    setTimezone(tz);
+                    setTzSavedNotice(true);
+                    setTimeout(() => setTzSavedNotice(false), 2000);
+                  }}
+                  className="flex-1 h-8 bg-surface text-primary border border-borderSubtle rounded-subtle px-2.5 text-xs focus-ring"
+                >
+                  {COMMON_TIMEZONES.map((tz) => (
+                    <option key={tz.value} value={tz.value}>
+                      {tz.label}
+                    </option>
+                  ))}
+                </select>
+                {tzSavedNotice && (
+                  <span className="text-xs text-emerald-400 flex items-center gap-1 font-medium whitespace-nowrap animate-in fade-in">
+                    <Check className="w-3.5 h-3.5 stroke-[1.5]" />
+                    <span>Guardada</span>
+                  </span>
+                )}
+              </div>
+            </div>
+
+            <div className="p-3.5 rounded-card bg-canvas border border-borderSubtle space-y-2">
+              <span className="text-xs text-secondary block font-medium flex items-center gap-1.5">
+                <Database className="w-3.5 h-3.5 stroke-[1.5]" />
+                <span>Copia de seguridad en archivo</span>
+              </span>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={handleExport}
+                  className="h-8 px-2.5 rounded-subtle bg-surfaceRaised hover:bg-surfaceHighlight border border-borderSubtle text-xs text-secondary hover:text-primary flex items-center gap-1.5 transition-colors cursor-pointer focus-ring"
+                >
+                  <Download className="w-3 h-3 stroke-[1.5]" />
+                  <span>Exportar JSON</span>
+                </button>
+                <label className="h-8 px-2.5 rounded-subtle bg-surfaceRaised hover:bg-surfaceHighlight border border-borderSubtle text-xs text-secondary hover:text-primary flex items-center gap-1.5 cursor-pointer focus-ring">
+                  <Upload className="w-3 h-3 stroke-[1.5]" />
+                  <span>Importar JSON</span>
+                  <input type="file" accept=".json" onChange={handleImport} className="hidden" />
+                </label>
+              </div>
+            </div>
+
+            <div className="p-3.5 rounded-card bg-canvas border border-borderSubtle space-y-2">
+              <span className="text-xs text-secondary block font-medium">
+                Sincronización en la nube (Firebase opcional)
+              </span>
+              <textarea
+                rows={3}
+                value={firebaseConfigText}
+                onChange={(e) => setFirebaseConfigText(e.target.value)}
+                placeholder='{"apiKey": "...", "projectId": "..."}'
+                className="w-full bg-surface text-primary border border-borderSubtle rounded-subtle p-2 text-xs font-mono focus-ring"
+              />
+              {firebaseStatus && <p className="text-xs text-muted">{firebaseStatus}</p>}
+              <button
+                type="button"
+                onClick={handleSaveFirebase}
+                className="h-8 px-3 rounded-subtle bg-surfaceRaised hover:bg-surfaceHighlight border border-borderSubtle text-xs text-secondary hover:text-primary transition-colors cursor-pointer focus-ring"
+              >
+                Guardar Firebase
+              </button>
+            </div>
+
+            <div className="pt-2 flex justify-between items-center border-t border-borderSubtle">
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="text-xs text-crimson hover:underline cursor-pointer"
+              >
+                Cerrar sesión
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowSettingsModal(false)}
+                className="min-h-[34px] px-4 rounded-subtle bg-surfaceRaised hover:bg-surfaceHighlight border border-borderSubtle text-xs text-primary transition-colors cursor-pointer focus-ring"
+              >
+                Listo
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
 };
