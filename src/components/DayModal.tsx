@@ -183,13 +183,7 @@ export const DayModal: React.FC<DayModalProps> = ({
                 }}
               />
 
-              <div className="relative z-10 flex items-center justify-between border-b border-[#dfcca9] pb-2">
-                <span
-                  className="font-black text-xl sm:text-2xl text-[#1c1714] tracking-tight uppercase"
-                  style={{ fontFamily: '"Impact", "Arial Black", sans-serif' }}
-                >
-                  ¡Conseguiste un...
-                </span>
+              <div className="relative z-10 flex items-center justify-end pb-1">
                 <span className="text-[11px] font-sans font-bold text-[#8a6845] bg-[#ebd8ba] px-2.5 py-0.5 rounded-pill uppercase tracking-wider">
                   Día {dayNumber}
                 </span>

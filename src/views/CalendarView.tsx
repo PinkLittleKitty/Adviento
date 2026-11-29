@@ -130,37 +130,19 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ roomId }) => {
       <SnowEffect />
       <Navbar
         roomName={room.name}
+        recipientName={room.recipientName}
+        totalOpened={totalOpened}
+        copiedLink={copiedLink}
+        onCopyLink={copyRoomLink}
         testMode={testMode}
         onToggleTestMode={handleToggleTestMode}
       />
 
-      <section className="w-full max-w-6xl mx-auto px-4 pt-3 pb-2 text-center relative z-10 flex-shrink-0">
-        <p className="text-xs sm:text-sm text-secondary/90 tracking-wide font-normal">
-          Hay 24 puertas esperándote
+      <div className="w-full text-center pt-2 pb-1 relative z-10 flex-shrink-0 select-none">
+        <p className="text-xs sm:text-sm text-[#eed08f]/85 font-serif tracking-wider font-normal">
+          Hay 24 regalos esperándote
         </p>
-
-        <div className="mt-1 flex items-center justify-center gap-3 text-xs">
-          <span className="font-serif text-lg sm:text-xl font-normal text-primary">
-            {room.name}
-          </span>
-          <span className="text-white/20">•</span>
-          <span className="text-[11px] text-muted">
-            Para <span className="text-secondary font-medium">{room.recipientName}</span>
-          </span>
-          <span className="text-white/20">•</span>
-          <span className="font-mono text-[11px] text-gold">
-            {totalOpened} de 24 abiertas
-          </span>
-          <button
-            type="button"
-            onClick={copyRoomLink}
-            aria-label="Copiar enlace"
-            className="text-[11px] text-muted hover:text-white transition-colors cursor-pointer flex items-center gap-1 underline underline-offset-2 ml-1"
-          >
-            {copiedLink ? <span className="text-emerald-400">Copiado</span> : <span>Compartir</span>}
-          </button>
-        </div>
-      </section>
+      </div>
 
       {lockedNotice && (
         <div
@@ -173,8 +155,8 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ roomId }) => {
         </div>
       )}
 
-      <main className="w-full max-w-6xl mx-auto px-3 sm:px-4 pb-4 sm:pb-5 flex-1 flex flex-col justify-center relative z-10">
-        <div className="hidden lg:grid grid-cols-6 grid-rows-4 gap-2.5 w-full h-[calc(100vh-140px)] min-h-[500px]">
+      <main className="w-full max-w-6xl mx-auto px-3 sm:px-4 pb-3 sm:pb-4 flex-1 flex flex-col justify-center relative z-10">
+        <div className="hidden lg:grid grid-cols-6 grid-rows-4 gap-2.5 w-full h-[calc(100vh-115px)] min-h-[510px]">
           {GIFT_GRID_LAYOUT.map((spec: GiftSpec) => {
             const dayNum = spec.day;
             const isUnlocked = testMode || (isDecember && dayNum <= currentDecemberDay);
