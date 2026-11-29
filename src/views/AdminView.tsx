@@ -104,7 +104,7 @@ export const AdminView: React.FC = () => {
       localStorage.setItem('adviento_admin_auth', 'true');
       setPinError('');
     } else {
-      setPinError('PIN incorrecto. (Predeterminado: 1225)');
+      setPinError('PIN incorrecto.');
     }
   };
 
@@ -356,7 +356,7 @@ export const AdminView: React.FC = () => {
                 type="password"
                 value={pinInput}
                 onChange={(e) => setPinInput(e.target.value)}
-                placeholder="PIN (por defecto: 1225)"
+                placeholder="PIN"
                 autoFocus
                 className="w-full h-10 bg-canvas text-primary border border-borderSubtle rounded-subtle px-3 text-center text-sm placeholder:text-muted/50 focus-ring font-mono tnum"
               />
