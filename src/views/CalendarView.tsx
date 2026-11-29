@@ -7,6 +7,7 @@ import { DayModal } from '../components/DayModal';
 import { SnowEffect } from '../components/SnowEffect';
 import { Navbar } from '../components/Navbar';
 import { CountdownTimer } from '../components/CountdownTimer';
+import { getZonedTime, syncServerTime, getTimezone } from '../services/timeService';
 
 interface CalendarViewProps {
   roomId: string;
@@ -17,9 +18,14 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ roomId }) => {
   const [selectedDay, setSelectedDay] = useState<{ number: number; content: DayContent } | null>(null);
   const [openedDays, setOpenedDays] = useState<Record<number, boolean>>({});
   const [lockedNotice, setLockedNotice] = useState<string | null>(null);
+  const [testMode, setTestMode] = useState<boolean>(() => {
+    return localStorage.getItem('adviento_test_mode') === 'true';
+  });
   const [copiedLink, setCopiedLink] = useState(false);
 
   useEffect(() => {
+    syncServerTime();
+
     const unsub = subscribeToRoom(roomId, (updatedRoom) => {
       setRoom(updatedRoom);
     });
@@ -34,9 +40,10 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ roomId }) => {
     return () => unsub();
   }, [roomId]);
 
-  const now = new Date();
-  const isDecember = now.getMonth() === 11;
-  const currentDecemberDay = isDecember ? now.getDate() : 0;
+  const zoned = getZonedTime();
+  const isDecember = zoned.month === 11;
+  const isPastAdvent = isDecember && zoned.day >= 25;
+  const currentDecemberDay = isPastAdvent ? 24 : isDecember ? zoned.day : 0;
 
   const handleOpenDoor = (dayNumber: number) => {
     if (!room) return;
@@ -54,8 +61,13 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ roomId }) => {
     setSelectedDay({ number: dayNumber, content });
   };
 
+  const handleToggleTestMode = () => {
+    const next = !testMode;
+    setTestMode(next);
+    localStorage.setItem('adviento_test_mode', String(next));
+  };
+
   const handleLockedClick = (dayNumber: number) => {
-    setLockedNotice(`Esta puerta se abrirá el ${dayNumber} de diciembre.`);
     setTimeout(() => setLockedNotice(null), 3000);
   };
 
@@ -116,6 +128,8 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ roomId }) => {
       <SnowEffect />
       <Navbar
         roomName={room.name}
+        testMode={testMode}
+        onToggleTestMode={handleToggleTestMode}
       />
 
       <section className="max-w-4xl mx-auto px-4 pt-10 pb-8 text-center relative z-10">
@@ -181,7 +195,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ roomId }) => {
       <main className="max-w-5xl mx-auto px-4 sm:px-6 relative z-10">
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3 sm:gap-4">
           {Array.from({ length: 24 }, (_, i) => i + 1).map((dayNum) => {
-            const isUnlocked = isDecember && dayNum <= currentDecemberDay;
+            const isUnlocked = testMode || (isDecember && dayNum <= currentDecemberDay);
             const isToday = isDecember && dayNum === currentDecemberDay;
             const isOpened = !!openedDays[dayNum];
             const content = room.days[dayNum];

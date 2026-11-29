@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import {
   Plus, Trash2, Copy, Check, Save, Settings,
   Lock, KeyRound, Image, Music, Ticket, HelpCircle,
-  FileText, Database, Download, Upload, ChevronLeft, ChevronRight, Eye, ExternalLink
+  FileText, Database, Download, Upload, ChevronLeft, ChevronRight, Eye, ExternalLink, Globe
 } from 'lucide-react';
 import { RoomConfig, DayContent, ContentType } from '../types';
 import {
@@ -13,6 +13,7 @@ import {
 import { createBlankRoom } from '../services/defaultData';
 import { Navbar } from '../components/Navbar';
 import { SnowEffect } from '../components/SnowEffect';
+import { getTimezone, setTimezone, COMMON_TIMEZONES } from '../services/timeService';
 
 export const AdminView: React.FC = () => {
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
@@ -45,6 +46,8 @@ export const AdminView: React.FC = () => {
   const [cloneFromRoom, setCloneFromRoom] = useState<string>('');
 
   const [newPin, setNewPin] = useState('');
+  const [selectedTz, setSelectedTz] = useState(getTimezone());
+  const [tzSavedNotice, setTzSavedNotice] = useState(false);
   const [firebaseConfigText, setFirebaseConfigText] = useState('');
   const [firebaseStatus, setFirebaseStatus] = useState<string>('');
 
@@ -931,6 +934,41 @@ export const AdminView: React.FC = () => {
                 >
                   Guardar
                 </button>
+              </div>
+            </div>
+
+            <div className="p-3.5 rounded-card bg-canvas border border-borderSubtle space-y-2">
+              <span className="text-xs text-secondary block font-medium flex items-center gap-1.5">
+                <Globe className="w-3.5 h-3.5 stroke-[1.5]" />
+                <span>Zona horaria del calendario</span>
+              </span>
+              <p className="text-[11px] text-muted leading-relaxed">
+                Define a qué medianoche local se desbloquean los días y el conteo regresivo a Navidad.
+              </p>
+              <div className="flex gap-2 items-center">
+                <select
+                  value={selectedTz}
+                  onChange={(e) => {
+                    const tz = e.target.value;
+                    setSelectedTz(tz);
+                    setTimezone(tz);
+                    setTzSavedNotice(true);
+                    setTimeout(() => setTzSavedNotice(false), 2000);
+                  }}
+                  className="flex-1 h-8 bg-surface text-primary border border-borderSubtle rounded-subtle px-2.5 text-xs focus-ring"
+                >
+                  {COMMON_TIMEZONES.map((tz) => (
+                    <option key={tz.value} value={tz.value}>
+                      {tz.label}
+                    </option>
+                  ))}
+                </select>
+                {tzSavedNotice && (
+                  <span className="text-xs text-emerald-400 flex items-center gap-1 font-medium whitespace-nowrap animate-in fade-in">
+                    <Check className="w-3.5 h-3.5 stroke-[1.5]" />
+                    <span>Guardada</span>
+                  </span>
+                )}
               </div>
             </div>
 

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { CalendarView } from './views/CalendarView';
 import { AdminView } from './views/AdminView';
+import { HomeView } from './views/HomeView';
 import { initFirebase } from './services/storageService';
 
 export const App: React.FC = () => {
@@ -23,13 +24,17 @@ export const App: React.FC = () => {
     return <AdminView />;
   }
 
-  let targetRoomId = 'mama';
-
   if (cleanHash.startsWith('room/')) {
-    targetRoomId = cleanHash.replace('room/', '').split('?')[0].split('/')[0];
-  } else if (cleanHash && cleanHash !== '') {
-    targetRoomId = cleanHash.split('?')[0].split('/')[0];
+    const targetRoomId = cleanHash.replace('room/', '').split('?')[0].split('/')[0];
+    if (targetRoomId) {
+      return <CalendarView roomId={targetRoomId} />;
+    }
   }
 
-  return <CalendarView roomId={targetRoomId} />;
+  if (cleanHash && cleanHash !== '' && cleanHash !== '/') {
+    const targetRoomId = cleanHash.split('?')[0].split('/')[0];
+    return <CalendarView roomId={targetRoomId} />;
+  }
+
+  return <HomeView />;
 };

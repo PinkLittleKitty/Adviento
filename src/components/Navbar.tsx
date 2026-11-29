@@ -1,15 +1,25 @@
 import React from 'react';
-import { Settings, ArrowLeft } from 'lucide-react';
+import { Settings, ArrowLeft, Bug } from 'lucide-react';
 import { CountdownTimer } from './CountdownTimer';
+
+const isLocalhost =
+  typeof window !== 'undefined' &&
+  (window.location.hostname === 'localhost' ||
+    window.location.hostname === '127.0.0.1' ||
+    window.location.hostname.endsWith('.local'));
 
 interface NavbarProps {
   roomName: string;
   isAdmin?: boolean;
+  testMode?: boolean;
+  onToggleTestMode?: () => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
   roomName,
   isAdmin = false,
+  testMode = false,
+  onToggleTestMode,
 }) => {
   return (
     <header className="sticky top-0 z-30 w-full h-14 bg-canvas/90 backdrop-blur-md border-b border-borderSubtle px-4 sm:px-6">
@@ -38,6 +48,22 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
 
         <div className="flex items-center gap-2">
+          {isLocalhost && onToggleTestMode && (
+            <button
+              type="button"
+              onClick={onToggleTestMode}
+              className={`min-h-[34px] px-2.5 rounded-subtle border text-xs flex items-center gap-1.5 transition-colors cursor-pointer focus-ring ${testMode
+                ? 'bg-amber-500/20 text-amber-300 border-amber-500/50 font-medium'
+                : 'bg-surface hover:bg-surfaceRaised border-borderSubtle text-muted hover:text-primary'
+                }`}
+              title="Modo de prueba local (desbloquea todas las puertas para testing)"
+            >
+              <Bug className="w-3.5 h-3.5 stroke-[1.5]" />
+              <span className="hidden sm:inline">Test</span>
+              {testMode && <span className="text-[10px] uppercase font-mono px-1 rounded bg-amber-500/30">ON</span>}
+            </button>
+          )}
+
           {!isAdmin ? (
             <a
               href="#/admin"
