@@ -383,8 +383,6 @@ export const AdminView: React.FC = () => {
     <div className="min-h-screen bg-canvas text-primary pb-20 relative selection:bg-crimson selection:text-white">
       <Navbar
         roomName="Admin"
-        santaMode={true}
-        onToggleSantaMode={() => { }}
         isAdmin={true}
       />
 
@@ -574,7 +572,7 @@ export const AdminView: React.FC = () => {
                 rows={4}
                 value={editMessage}
                 onChange={(e) => setEditMessage(e.target.value)}
-                placeholder="Escribe tu dedicatoria o nota personal..."
+                placeholder="Escribí tu dedicatoria o nota..."
                 className="w-full bg-canvas text-primary border border-borderSubtle rounded-subtle p-3 text-sm placeholder:text-muted/50 focus-ring leading-relaxed font-serif"
               />
             </div>
@@ -760,7 +758,7 @@ export const AdminView: React.FC = () => {
                   </span>
                 ) : (
                   <span className="text-[11px] text-muted">
-                    Tip: Puedes presionar <kbd className="px-1.5 py-0.5 rounded bg-canvas border border-borderSubtle font-mono text-[10px]">Ctrl+S</kbd> para guardar
+                    Podés apretar <kbd className="px-1.5 py-0.5 rounded bg-canvas border border-borderSubtle font-mono text-[10px]">Ctrl+S</kbd> para guardar
                   </span>
                 )}
               </div>

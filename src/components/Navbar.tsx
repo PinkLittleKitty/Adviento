@@ -1,18 +1,14 @@
 import React from 'react';
-import { Eye, EyeOff, Settings, ArrowLeft } from 'lucide-react';
+import { Settings, ArrowLeft } from 'lucide-react';
 import { CountdownTimer } from './CountdownTimer';
 
 interface NavbarProps {
   roomName: string;
-  santaMode: boolean;
-  onToggleSantaMode: () => void;
   isAdmin?: boolean;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
   roomName,
-  santaMode,
-  onToggleSantaMode,
   isAdmin = false,
 }) => {
   return (
@@ -25,7 +21,6 @@ export const Navbar: React.FC<NavbarProps> = ({
             aria-label="Ir al inicio"
           >
             <span className="font-serif text-2xl tracking-tight font-medium">Adviento</span>
-            <span className="w-1.5 h-1.5 rounded-full bg-crimson" />
           </a>
 
           {roomName && (
@@ -43,29 +38,6 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
 
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={onToggleSantaMode}
-            aria-pressed={santaMode}
-            title={santaMode ? "Modo Santa activo: todas las puertas desbloqueadas" : "Activar Modo Santa (desbloquear todas las puertas para probar)"}
-            className={`min-h-[34px] px-2.5 rounded-subtle border text-xs flex items-center gap-1.5 transition-colors cursor-pointer focus-ring ${santaMode
-              ? 'bg-surfaceRaised border-gold/40 text-gold'
-              : 'bg-surface border-borderSubtle text-muted hover:text-primary hover:bg-surfaceRaised'
-              }`}
-          >
-            {santaMode ? (
-              <>
-                <Eye className="w-3.5 h-3.5 stroke-[1.5]" />
-                <span className="hidden sm:inline">Modo Santa activo</span>
-              </>
-            ) : (
-              <>
-                <EyeOff className="w-3.5 h-3.5 stroke-[1.5]" />
-                <span className="hidden sm:inline">Modo Santa</span>
-              </>
-            )}
-          </button>
-
           {!isAdmin ? (
             <a
               href="#/admin"

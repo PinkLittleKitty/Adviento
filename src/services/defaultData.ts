@@ -5,7 +5,7 @@ export const createBlankRoom = (id: string, name: string, recipientName: string)
     id,
     name,
     recipientName,
-    welcomeMessage: `Abre una puertecita cada día de diciembre hasta Nochebuena.`,
+    welcomeMessage: `Abrí una puertita cada día de diciembre hasta Nochebuena.`,
     theme: 'classic-red',
     days: {},
     createdAt: new Date().toISOString(),
@@ -14,5 +14,5 @@ export const createBlankRoom = (id: string, name: string, recipientName: string)
 };
 
 export const INITIAL_ROOMS: Record<string, RoomConfig> = {
-  mama: createBlankRoom('mama', 'Calendario de Mamá', 'Mamá'),
+  mama: createBlankRoom('mama', 'Calendario de Adviento', 'Mamá'),
 };

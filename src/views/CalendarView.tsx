@@ -17,7 +17,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ roomId }) => {
   const [selectedDay, setSelectedDay] = useState<{ number: number; content: DayContent } | null>(null);
   const [openedDays, setOpenedDays] = useState<Record<number, boolean>>({});
   const [lockedNotice, setLockedNotice] = useState<string | null>(null);
-  const [santaMode, setSantaMode] = useState<boolean>(false);
   const [copiedLink, setCopiedLink] = useState(false);
 
   useEffect(() => {
@@ -56,8 +55,8 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ roomId }) => {
   };
 
   const handleLockedClick = (dayNumber: number) => {
-    setLockedNotice(`Esta puerta se abrirá el ${dayNumber} de diciembre. Puedes activar el Modo Santa en la barra superior para revisarla.`);
-    setTimeout(() => setLockedNotice(null), 3500);
+    setLockedNotice(`Esta puerta se abrirá el ${dayNumber} de diciembre.`);
+    setTimeout(() => setLockedNotice(null), 3000);
   };
 
   const copyRoomLink = () => {
@@ -117,17 +116,9 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ roomId }) => {
       <SnowEffect />
       <Navbar
         roomName={room.name}
-        santaMode={santaMode}
-        onToggleSantaMode={() => setSantaMode(!santaMode)}
       />
 
       <section className="max-w-4xl mx-auto px-4 pt-10 pb-8 text-center relative z-10">
-        <div className="inline-flex items-center gap-2 h-7 px-3 rounded-subtle bg-surface border border-borderSubtle text-xs text-muted mb-4 select-none">
-          <span>Diciembre 2026</span>
-          <span className="w-1 h-1 rounded-full bg-borderMedium" />
-          <span>Para {room.recipientName}</span>
-        </div>
-
         <h1 className="font-serif text-4xl sm:text-5xl md:text-6xl font-normal text-primary tracking-tight mb-3">
           {room.name}
         </h1>
@@ -166,11 +157,11 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ roomId }) => {
           <CountdownTimer />
         </div>
 
-        {!isDecember && !santaMode && (
+        {!isDecember && (
           <div className="mt-6 max-w-md mx-auto p-3.5 rounded-card bg-surface border border-borderSubtle text-xs text-muted flex items-center justify-center gap-2.5 text-left">
             <Info className="w-4 h-4 stroke-[1.5] text-gold flex-shrink-0" />
             <span className="leading-relaxed">
-              Aún no es diciembre. Las puertas se abrirán en sus fechas respectivas, o puedes activar el Modo Santa en la barra superior para revisarlas.
+              Aún no es diciembre. Las puertas se abrirán automáticamente en sus fechas correspondientes.
             </span>
           </div>
         )}
@@ -190,7 +181,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ roomId }) => {
       <main className="max-w-5xl mx-auto px-4 sm:px-6 relative z-10">
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3 sm:gap-4">
           {Array.from({ length: 24 }, (_, i) => i + 1).map((dayNum) => {
-            const isUnlocked = santaMode || (isDecember && dayNum <= currentDecemberDay);
+            const isUnlocked = isDecember && dayNum <= currentDecemberDay;
             const isToday = isDecember && dayNum === currentDecemberDay;
             const isOpened = !!openedDays[dayNum];
             const content = room.days[dayNum];
