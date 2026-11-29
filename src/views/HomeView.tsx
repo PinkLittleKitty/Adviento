@@ -1,31 +1,26 @@
-import React, { useState, useEffect } from 'react';
-import { Calendar, Lock, ArrowRight, Sparkles } from 'lucide-react';
-import { RoomConfig } from '../types';
-import { subscribeToAllRooms } from '../services/storageService';
+import React, { useState } from 'react';
+import { Lock, ArrowRight, Gift, KeyRound } from 'lucide-react';
 import { SnowEffect } from '../components/SnowEffect';
 import { CountdownTimer } from '../components/CountdownTimer';
 
 export const HomeView: React.FC = () => {
-  const [rooms, setRooms] = useState<Record<string, RoomConfig>>({});
-  const [loading, setLoading] = useState(true);
+  const [roomCodeInput, setRoomCodeInput] = useState('');
 
-  useEffect(() => {
-    const unsub = subscribeToAllRooms((allRooms) => {
-      setRooms(allRooms);
-      setLoading(false);
-    });
-    return () => unsub();
-  }, []);
-
-  const roomList = Object.values(rooms);
+  const handleGoToRoom = (e: React.FormEvent) => {
+    e.preventDefault();
+    const clean = roomCodeInput.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
+    if (clean) {
+      window.location.hash = `#/room/${clean}`;
+    }
+  };
 
   return (
-    <div className="min-h-screen bg-canvas text-primary relative flex flex-col justify-between selection:bg-crimson selection:text-white">
+    <div className="min-h-screen text-primary relative flex flex-col justify-between selection:bg-crimson selection:text-white">
       <SnowEffect />
 
-      <header className="w-full h-14 border-b border-borderSubtle px-4 sm:px-6 flex items-center justify-between relative z-10 bg-canvas/80 backdrop-blur-md">
+      <header className="w-full h-14 border-b border-[#e8bc66]/20 px-4 sm:px-6 flex items-center justify-between relative z-10 bg-[#1f040a]/80 backdrop-blur-md">
         <div className="flex items-center gap-2">
-          <span className="font-serif text-2xl tracking-tight font-medium">Adviento</span>
+          <span className="font-serif text-2xl tracking-tight font-medium text-[#fffaf5]">Adviento</span>
         </div>
         <div className="flex items-center gap-3">
           <div className="hidden sm:flex">
@@ -33,7 +28,7 @@ export const HomeView: React.FC = () => {
           </div>
           <a
             href="#/admin"
-            className="h-8 px-3 rounded-subtle bg-surface hover:bg-surfaceRaised border border-borderSubtle text-xs text-muted hover:text-primary flex items-center gap-1.5 transition-colors focus-ring"
+            className="h-8 px-3.5 rounded-pill bg-[#3a0912]/90 hover:bg-[#4d0c18] border border-[#e8bc66]/30 text-xs text-[#eed08f] hover:text-white flex items-center gap-1.5 transition-colors focus-ring shadow-sm"
           >
             <Lock className="w-3.5 h-3.5 stroke-[1.5]" />
             <span>Admin</span>
@@ -41,71 +36,56 @@ export const HomeView: React.FC = () => {
         </div>
       </header>
 
-      <main className="max-w-2xl w-full mx-auto px-4 py-12 sm:py-16 text-center relative z-10 flex-1 flex flex-col justify-center">
-        <h1 className="font-serif text-4xl sm:text-5xl md:text-6xl font-normal text-primary tracking-tight mb-4">
+      <main className="max-w-xl w-full mx-auto px-4 py-12 sm:py-16 text-center relative z-10 flex-1 flex flex-col justify-center">
+        <div className="mx-auto mb-4 w-12 h-12 rounded-full bg-gradient-to-br from-[#cf2438] to-[#6b1422] border border-[#e8bc66]/40 flex items-center justify-center shadow-gift">
+          <Gift className="w-6 h-6 text-[#eed08f] stroke-[1.5]" />
+        </div>
+
+        <h1 className="font-serif text-4xl sm:text-5xl md:text-6xl font-normal text-primary tracking-tight mb-3">
           Calendario de Adviento
         </h1>
-        <p className="text-sm sm:text-base text-secondary max-w-md mx-auto leading-relaxed mb-8">
-          Abrí una sorpresa cada día de diciembre hasta Nochebuena. Selecciona tu calendario o ingresa con tu enlace personal.
+
+        <p className="text-sm sm:text-base text-secondary/80 max-w-md mx-auto leading-relaxed mb-8">
+          Para abrir tu calendario, ingresa con tu enlace o escribe tu código.
         </p>
 
-        <div className="sm:hidden flex justify-center mb-8">
+        <div className="sm:hidden flex justify-center mb-6">
           <CountdownTimer />
         </div>
 
-        <div className="space-y-2.5 max-w-md w-full mx-auto text-left">
-          <span className="text-[11px] uppercase tracking-wider text-muted font-medium block px-1">
-            Salas disponibles
-          </span>
+        <div className="max-w-sm w-full mx-auto p-5 sm:p-6 rounded-card bg-[#28060d]/90 border border-[#e8bc66]/30 shadow-gift text-left space-y-4">
+          <form onSubmit={handleGoToRoom} className="space-y-3">
+            <label htmlFor="room-code-input" className="block text-xs text-[#eed08f] font-medium flex items-center gap-1.5">
+              <KeyRound className="w-3.5 h-3.5 stroke-[1.5] text-[#eed08f]" />
+              <span>¿Tenés un código de sala?</span>
+            </label>
 
-          {loading ? (
-            <div className="p-6 rounded-card bg-surface border border-borderSubtle text-xs text-muted text-center animate-pulse">
-              Cargando calendarios...
-            </div>
-          ) : roomList.length === 0 ? (
-            <div className="p-6 rounded-card bg-surface border border-borderSubtle text-center space-y-3">
-              <p className="text-xs text-muted leading-relaxed">
-                Aún no hay salas creadas.
-              </p>
-              <a
-                href="#/admin"
-                className="inline-flex items-center gap-1.5 text-xs text-crimson hover:underline font-medium"
+            <div className="flex items-center gap-2">
+              <input
+                id="room-code-input"
+                type="text"
+                value={roomCodeInput}
+                onChange={(e) => setRoomCodeInput(e.target.value)}
+                placeholder="Ej. 1234..."
+                className="w-full h-10 bg-[#160206] text-[#fffaf5] border border-[#e8bc66]/30 rounded-subtle px-3 text-xs font-mono focus-ring placeholder:text-muted/60"
+              />
+
+              <button
+                type="submit"
+                disabled={!roomCodeInput.trim()}
+                className="h-10 px-4 rounded-subtle bg-gradient-to-r from-[#cf2438] to-[#9e1626] hover:brightness-110 disabled:opacity-40 disabled:pointer-events-none text-white text-xs font-medium flex items-center gap-1.5 transition-all cursor-pointer shadow-gift focus-ring flex-shrink-0"
               >
-                <span>Crear la primera sala en el panel</span>
-                <ArrowRight className="w-3.5 h-3.5 stroke-[1.5]" />
-              </a>
+                <span>Entrar</span>
+                <ArrowRight className="w-3.5 h-3.5 stroke-[2]" />
+              </button>
             </div>
-          ) : (
-            <div className="space-y-2">
-              {roomList.map((room) => (
-                <a
-                  key={room.id}
-                  href={`#/room/${room.id}`}
-                  className="group block p-4 rounded-card bg-surface hover:bg-surfaceRaised border border-borderSubtle hover:border-borderMedium transition-all focus-ring shadow-tactile"
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="min-w-0 pr-3">
-                      <h2 className="text-sm font-serif font-medium text-primary group-hover:text-white transition-colors truncate">
-                        {room.name}
-                      </h2>
-                      <p className="text-xs text-muted mt-0.5">
-                        Para <span className="text-secondary font-medium">{room.recipientName}</span>
-                      </p>
-                    </div>
-                    <div className="w-8 h-8 rounded-subtle bg-canvas border border-borderSubtle flex items-center justify-center text-muted group-hover:text-primary group-hover:translate-x-0.5 transition-all flex-shrink-0">
-                      <ArrowRight className="w-4 h-4 stroke-[1.5]" />
-                    </div>
-                  </div>
-                </a>
-              ))}
-            </div>
-          )}
+          </form>
+
+          <p className="text-[11px] text-muted leading-relaxed border-t border-white/10 pt-3">
+            O hacé clic directamente en el link que te enviaron.
+          </p>
         </div>
       </main>
-
-      <footer className="w-full py-6 text-center text-xs text-muted border-t border-borderSubtle relative z-10">
-        <span>24 días de sorpresas</span>
-      </footer>
     </div>
   );
 };

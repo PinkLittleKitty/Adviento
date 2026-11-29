@@ -8,28 +8,30 @@
   }
 
   body {
-    background-color: #0c1017;
-    color: #f3f0e8;
+    background: radial-gradient(circle at 50% 20%, #300810 0%, #170306 100%);
+    background-attachment: fixed;
+    color: #fffaf5;
     font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    min-height: 100vh;
   }
 
   input,
   textarea,
   select {
-    background-color: #0c1017;
-    color: #f3f0e8;
-    border-color: rgba(255, 255, 255, 0.12);
+    background-color: #24060c;
+    color: #fffaf5;
+    border-color: rgba(255, 255, 255, 0.15);
   }
 
   input::placeholder,
   textarea::placeholder {
-    color: #6e7685;
+    color: #9c8383;
   }
 
   select option {
-    background-color: #121722;
-    color: #f3f0e8;
+    background-color: #24060c;
+    color: #fffaf5;
   }
 
   .tnum {
@@ -43,20 +45,41 @@
 }
 
 ::-webkit-scrollbar-track {
-  background: #0c1017;
+  background: #170306;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.18);
   border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.3);
 }
 
 .paper-deboss {
-  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.08), 0 -1px 0 rgba(0, 0, 0, 0.6);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.15), 0 -1px 0 rgba(0, 0, 0, 0.7);
+}
+
+@keyframes lidFallOff {
+  0% {
+    transform: translateY(0) rotate(0deg) scale(1);
+    opacity: 1;
+  }
+
+  30% {
+    transform: translateY(-14px) rotate(-8deg) scale(1.05);
+    opacity: 1;
+  }
+
+  100% {
+    transform: translateY(220px) rotate(35deg) scale(0.9);
+    opacity: 0;
+  }
+}
+
+.animate-lid-fall {
+  animation: lidFallOff 0.75s cubic-bezier(0.25, 1, 0.5, 1) forwards;
 }
 
 @layer utilities {
@@ -66,6 +89,6 @@
 
   .focus-ring:focus-visible {
     outline: none;
-    box-shadow: 0 0 0 2px #0c1017, 0 0 0 4px rgba(212, 163, 89, 0.6);
+    box-shadow: 0 0 0 2px #170306, 0 0 0 4px rgba(229, 179, 92, 0.8);
   }
 }

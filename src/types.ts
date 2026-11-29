@@ -8,8 +8,12 @@ export interface DayContent {
   youtubeUrl?: string;
   surpriseType?: ContentType;
   couponText?: string;
+  couponCount?: string;
+  couponSubtitle?: string;
   riddleQuestion?: string;
+  riddleOptions?: string[];
   riddleAnswer?: string;
+  riddleExplanation?: string;
   unlockedAt?: string;
 }
 

@@ -22,12 +22,12 @@ export const Navbar: React.FC<NavbarProps> = ({
   onToggleTestMode,
 }) => {
   return (
-    <header className="sticky top-0 z-30 w-full h-14 bg-canvas/90 backdrop-blur-md border-b border-borderSubtle px-4 sm:px-6">
+    <header className="sticky top-0 z-30 w-full h-14 bg-canvas/75 backdrop-blur-md border-b border-white/10 px-4 sm:px-6">
       <div className="max-w-5xl h-full mx-auto flex items-center justify-between gap-4">
         <div className="flex items-center gap-3 min-w-0">
           <a
             href="#/"
-            className="flex items-center gap-2 group text-primary hover:text-white transition-colors focus-ring rounded-subtle p-0.5"
+            className="flex items-center gap-2 group text-primary hover:text-[#eed08f] transition-colors focus-ring rounded-subtle p-0.5"
             aria-label="Ir al inicio"
           >
             <span className="font-serif text-2xl tracking-tight font-medium">Adviento</span>
@@ -35,7 +35,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
           {roomName && (
             <>
-              <span className="text-borderSubtle select-none">/</span>
+              <span className="text-white/20 select-none">/</span>
               <span className="text-xs text-muted truncate max-w-[130px] sm:max-w-xs font-medium">
                 {roomName}
               </span>
@@ -52,9 +52,9 @@ export const Navbar: React.FC<NavbarProps> = ({
             <button
               type="button"
               onClick={onToggleTestMode}
-              className={`min-h-[34px] px-2.5 rounded-subtle border text-xs flex items-center gap-1.5 transition-colors cursor-pointer focus-ring ${testMode
+              className={`h-8 px-3 rounded-pill border text-xs flex items-center gap-1.5 transition-colors cursor-pointer focus-ring ${testMode
                 ? 'bg-amber-500/20 text-amber-300 border-amber-500/50 font-medium'
-                : 'bg-surface hover:bg-surfaceRaised border-borderSubtle text-muted hover:text-primary'
+                : 'bg-surface/80 hover:bg-surfaceRaised border-white/10 text-muted hover:text-primary backdrop-blur-sm'
                 }`}
               title="Modo de prueba local (desbloquea todas las puertas para testing)"
             >
@@ -67,7 +67,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           {!isAdmin ? (
             <a
               href="#/admin"
-              className="min-h-[34px] px-2.5 rounded-subtle bg-surface hover:bg-surfaceRaised border border-borderSubtle text-xs text-muted hover:text-primary flex items-center gap-1.5 transition-colors focus-ring"
+              className="h-8 px-3 rounded-pill bg-surface/80 hover:bg-surfaceRaised border border-white/10 text-xs text-muted hover:text-primary flex items-center gap-1.5 transition-colors focus-ring backdrop-blur-sm shadow-sm"
               title="Panel de administración"
             >
               <Settings className="w-3.5 h-3.5 stroke-[1.5]" />
@@ -76,7 +76,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           ) : (
             <a
               href="#/"
-              className="min-h-[34px] px-3 rounded-subtle bg-surfaceRaised hover:bg-surfaceHighlight border border-borderSubtle text-xs text-primary flex items-center gap-1.5 transition-colors focus-ring"
+              className="h-8 px-3.5 rounded-pill bg-surface/80 hover:bg-surfaceRaised border border-white/15 text-xs text-primary flex items-center gap-1.5 transition-colors focus-ring backdrop-blur-sm shadow-sm"
             >
               <ArrowLeft className="w-3.5 h-3.5 stroke-[1.5]" />
               <span>Ver calendario</span>

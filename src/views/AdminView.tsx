@@ -32,7 +32,9 @@ export const AdminView: React.FC = () => {
   const [editImageUrl, setEditImageUrl] = useState('');
   const [editYoutubeUrl, setEditYoutubeUrl] = useState('');
   const [editCouponText, setEditCouponText] = useState('');
+  const [editCouponCount, setEditCouponCount] = useState('1+');
   const [editRiddleQuestion, setEditRiddleQuestion] = useState('');
+  const [editRiddleOptions, setEditRiddleOptions] = useState<string>('');
   const [editRiddleAnswer, setEditRiddleAnswer] = useState('');
 
   const [saveToast, setSaveToast] = useState(false);
@@ -83,7 +85,9 @@ export const AdminView: React.FC = () => {
       setEditImageUrl(dayData?.imageUrl || '');
       setEditYoutubeUrl(dayData?.youtubeUrl || '');
       setEditCouponText(dayData?.couponText || '');
+      setEditCouponCount(dayData?.couponCount || '1+');
       setEditRiddleQuestion(dayData?.riddleQuestion || '');
+      setEditRiddleOptions(dayData?.riddleOptions ? dayData.riddleOptions.join('\n') : '');
       setEditRiddleAnswer(dayData?.riddleAnswer || '');
     }
   }, [activeRoomId, activeDayNum, rooms]);
@@ -135,7 +139,9 @@ export const AdminView: React.FC = () => {
     setEditImageUrl('');
     setEditYoutubeUrl('');
     setEditCouponText('');
+    setEditCouponCount('1+');
     setEditRiddleQuestion('');
+    setEditRiddleOptions('');
     setEditRiddleAnswer('');
 
     await saveRoomData(updatedRoom);
@@ -158,6 +164,11 @@ export const AdminView: React.FC = () => {
 
     const newDays = { ...currentRoom.days };
 
+    const parsedOptions = editRiddleOptions
+      .split('\n')
+      .map((s) => s.trim())
+      .filter(Boolean);
+
     if (isCompletelyEmpty) {
       delete newDays[activeDayNum];
     } else {
@@ -169,7 +180,9 @@ export const AdminView: React.FC = () => {
         imageUrl: editImageUrl.trim() || undefined,
         youtubeUrl: editYoutubeUrl.trim() || undefined,
         couponText: editCouponText.trim() || undefined,
+        couponCount: editCouponCount.trim() || '1+',
         riddleQuestion: editRiddleQuestion.trim() || undefined,
+        riddleOptions: parsedOptions.length > 0 ? parsedOptions : undefined,
         riddleAnswer: editRiddleAnswer.trim() || undefined,
       };
     }
@@ -498,16 +511,16 @@ export const AdminView: React.FC = () => {
                   onClick={() => setActiveDayNum(day)}
                   aria-pressed={isSelected}
                   aria-label={`Día ${day}${isFilled ? ', completado' : ''}`}
-                  className={`h-9 rounded-subtle font-serif text-base transition-colors border flex items-center justify-center relative cursor-pointer focus-ring ${isSelected
-                    ? 'bg-crimson border-crimson text-white font-medium shadow-sm'
+                  className={`h-9 rounded-subtle font-serif text-base transition-all border flex items-center justify-center relative cursor-pointer focus-ring ${isSelected
+                    ? 'bg-gradient-to-b from-[#cf2438] to-[#9e1626] border-[#e85667] text-white font-bold shadow-gift scale-105 z-10'
                     : isFilled
-                      ? 'bg-surfaceRaised border-borderSubtle text-primary hover:bg-surfaceHighlight'
-                      : 'bg-surface border-borderSubtle/50 text-muted/60 hover:text-muted'
+                      ? 'bg-[#3b0d16] border-[#6b1422] text-[#fce3e7] hover:border-[#eed08f]/50'
+                      : 'bg-black/25 border-white/10 text-muted/60 hover:text-secondary'
                     }`}
                 >
                   <span className="tnum">{day}</span>
                   {isFilled && !isSelected && (
-                    <span className="absolute bottom-1 w-1 h-1 rounded-full bg-borderMedium" />
+                    <span className="absolute bottom-1 w-1.5 h-1.5 rounded-full bg-[#eed08f]" />
                   )}
                 </button>
               );
@@ -635,7 +648,7 @@ export const AdminView: React.FC = () => {
                     }`}
                 >
                   <Ticket className="w-3.5 h-3.5 stroke-[1.5]" />
-                  <span>Vale de regalo</span>
+                  <span>Cupón</span>
                 </button>
 
                 <button
@@ -711,18 +724,35 @@ export const AdminView: React.FC = () => {
             )}
 
             {editSurpriseType === 'coupon' && (
-              <div className="p-4 rounded-card bg-canvas border border-borderSubtle space-y-2">
-                <label htmlFor="coupon-text-input" className="text-xs text-secondary block font-medium">
-                  Texto del vale de regalo:
-                </label>
-                <input
-                  id="coupon-text-input"
-                  type="text"
-                  value={editCouponText}
-                  onChange={(e) => setEditCouponText(e.target.value)}
-                  placeholder="Ej. Vale por una tarde de café juntos"
-                  className="w-full h-8 bg-surface text-primary border border-borderSubtle rounded-subtle px-2.5 text-xs placeholder:text-muted/50 focus-ring"
-                />
+              <div className="p-4 rounded-card bg-canvas border border-borderSubtle space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                  <div className="sm:col-span-3">
+                    <label htmlFor="coupon-text-input" className="text-xs text-secondary block mb-1 font-medium">
+                      Texto del cupón:
+                    </label>
+                    <input
+                      id="coupon-text-input"
+                      type="text"
+                      value={editCouponText}
+                      onChange={(e) => setEditCouponText(e.target.value)}
+                      placeholder="Ej. Vale por un abrazo infinito"
+                      className="w-full h-8 bg-surface text-primary border border-borderSubtle rounded-subtle px-2.5 text-xs placeholder:text-muted/50 focus-ring"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="coupon-count-input" className="text-xs text-secondary block mb-1 font-medium">
+                      Multiplicador:
+                    </label>
+                    <input
+                      id="coupon-count-input"
+                      type="text"
+                      value={editCouponCount}
+                      onChange={(e) => setEditCouponCount(e.target.value)}
+                      placeholder="1+, 5+, 100+, ∞"
+                      className="w-full h-8 bg-surface text-primary border border-borderSubtle rounded-subtle px-2.5 text-xs font-mono placeholder:text-muted/50 focus-ring text-center"
+                    />
+                  </div>
+                </div>
               </div>
             )}
 
@@ -737,20 +767,36 @@ export const AdminView: React.FC = () => {
                     type="text"
                     value={editRiddleQuestion}
                     onChange={(e) => setEditRiddleQuestion(e.target.value)}
-                    placeholder="¿Qué tiene campanas pero no va a misa?"
+                    placeholder="¿En qué ciudad nació Jesús?"
                     className="w-full h-8 bg-surface text-primary border border-borderSubtle rounded-subtle px-2.5 text-xs placeholder:text-muted/50 focus-ring"
                   />
                 </div>
+
+                <div>
+                  <label htmlFor="riddle-options-input" className="text-xs text-secondary block mb-1 font-medium flex items-center justify-between">
+                    <span>Opciones múltiples (una por línea):</span>
+                    <span className="text-[10px] text-muted font-normal">Opcional para formato trivia</span>
+                  </label>
+                  <textarea
+                    id="riddle-options-input"
+                    rows={3}
+                    value={editRiddleOptions}
+                    onChange={(e) => setEditRiddleOptions(e.target.value)}
+                    placeholder="Belén&#10;Nazaret&#10;Jerusalén&#10;Roma"
+                    className="w-full bg-surface text-primary border border-borderSubtle rounded-subtle p-2 text-xs font-mono placeholder:text-muted/50 focus-ring"
+                  />
+                </div>
+
                 <div>
                   <label htmlFor="riddle-a-input" className="text-xs text-secondary block mb-1 font-medium">
-                    Respuesta que se revelará al hacer clic:
+                    Respuesta correcta (debe coincidir exactamente con una de las opciones):
                   </label>
                   <input
                     id="riddle-a-input"
                     type="text"
                     value={editRiddleAnswer}
                     onChange={(e) => setEditRiddleAnswer(e.target.value)}
-                    placeholder="El trineo de Papá Noel"
+                    placeholder="Belén"
                     className="w-full h-8 bg-surface text-primary border border-borderSubtle rounded-subtle px-2.5 text-xs placeholder:text-muted/50 focus-ring"
                   />
                 </div>

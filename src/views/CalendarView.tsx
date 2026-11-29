@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Copy, Check, Info, Share2 } from 'lucide-react';
+import { Check, Info, Share2 } from 'lucide-react';
 import { RoomConfig, DayContent } from '../types';
 import { subscribeToRoom, getLocalRooms } from '../services/storageService';
 import { DoorCard } from '../components/DoorCard';
@@ -7,7 +7,8 @@ import { DayModal } from '../components/DayModal';
 import { SnowEffect } from '../components/SnowEffect';
 import { Navbar } from '../components/Navbar';
 import { CountdownTimer } from '../components/CountdownTimer';
-import { getZonedTime, syncServerTime, getTimezone } from '../services/timeService';
+import { getZonedTime, syncServerTime } from '../services/timeService';
+import { GIFT_GRID_LAYOUT, GiftSpec } from '../components/giftLayout';
 
 interface CalendarViewProps {
   roomId: string;
@@ -68,6 +69,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ roomId }) => {
   };
 
   const handleLockedClick = (dayNumber: number) => {
+    setLockedNotice(`Esta puerta se abrirá el ${dayNumber} de diciembre.`);
     setTimeout(() => setLockedNotice(null), 3000);
   };
 
@@ -124,7 +126,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ roomId }) => {
   const totalOpened = Object.keys(openedDays).length;
 
   return (
-    <div className="min-h-screen bg-canvas text-primary relative pb-20 selection:bg-crimson selection:text-white">
+    <div className="min-h-screen lg:h-screen lg:overflow-hidden flex flex-col justify-between text-primary relative selection:bg-crimson selection:text-white">
       <SnowEffect />
       <Navbar
         roomName={room.name}
@@ -132,53 +134,32 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ roomId }) => {
         onToggleTestMode={handleToggleTestMode}
       />
 
-      <section className="max-w-4xl mx-auto px-4 pt-10 pb-8 text-center relative z-10">
-        <h1 className="font-serif text-4xl sm:text-5xl md:text-6xl font-normal text-primary tracking-tight mb-3">
-          {room.name}
-        </h1>
-
-        <p className="text-sm sm:text-base text-secondary max-w-xl mx-auto leading-relaxed font-normal">
-          {room.welcomeMessage}
+      <section className="w-full max-w-6xl mx-auto px-4 pt-3 pb-2 text-center relative z-10 flex-shrink-0">
+        <p className="text-xs sm:text-sm text-secondary/90 tracking-wide font-normal">
+          Hay 24 puertas esperándote
         </p>
 
-        <div className="mt-6 flex flex-wrap items-center justify-center gap-3 text-xs">
-          <div className="h-8 px-3 rounded-subtle bg-surface border border-borderSubtle text-muted flex items-center gap-1.5 select-none">
-            <span>Puertas abiertas:</span>
-            <span className="font-mono tnum text-primary font-medium">{totalOpened} de 24</span>
-          </div>
-
+        <div className="mt-1 flex items-center justify-center gap-3 text-xs">
+          <span className="font-serif text-lg sm:text-xl font-normal text-primary">
+            {room.name}
+          </span>
+          <span className="text-white/20">•</span>
+          <span className="text-[11px] text-muted">
+            Para <span className="text-secondary font-medium">{room.recipientName}</span>
+          </span>
+          <span className="text-white/20">•</span>
+          <span className="font-mono text-[11px] text-gold">
+            {totalOpened} de 24 abiertas
+          </span>
           <button
             type="button"
             onClick={copyRoomLink}
-            aria-label="Copiar enlace de esta sala"
-            className="h-8 px-3 rounded-subtle bg-surface hover:bg-surfaceRaised border border-borderSubtle text-secondary hover:text-primary flex items-center gap-1.5 transition-colors cursor-pointer focus-ring"
+            aria-label="Copiar enlace"
+            className="text-[11px] text-muted hover:text-white transition-colors cursor-pointer flex items-center gap-1 underline underline-offset-2 ml-1"
           >
-            {copiedLink ? (
-              <>
-                <Check className="w-3.5 h-3.5 text-emerald-400 stroke-[1.5]" />
-                <span className="text-emerald-400 font-medium">Enlace copiado</span>
-              </>
-            ) : (
-              <>
-                <Share2 className="w-3.5 h-3.5 stroke-[1.5]" />
-                <span>Copiar enlace de esta sala</span>
-              </>
-            )}
+            {copiedLink ? <span className="text-emerald-400">Copiado</span> : <span>Compartir</span>}
           </button>
         </div>
-
-        <div className="mt-4 md:hidden flex justify-center">
-          <CountdownTimer />
-        </div>
-
-        {!isDecember && (
-          <div className="mt-6 max-w-md mx-auto p-3.5 rounded-card bg-surface border border-borderSubtle text-xs text-muted flex items-center justify-center gap-2.5 text-left">
-            <Info className="w-4 h-4 stroke-[1.5] text-gold flex-shrink-0" />
-            <span className="leading-relaxed">
-              Aún no es diciembre. Las puertas se abrirán automáticamente en sus fechas correspondientes.
-            </span>
-          </div>
-        )}
       </section>
 
       {lockedNotice && (
@@ -192,25 +173,75 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ roomId }) => {
         </div>
       )}
 
-      <main className="max-w-5xl mx-auto px-4 sm:px-6 relative z-10">
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3 sm:gap-4">
-          {Array.from({ length: 24 }, (_, i) => i + 1).map((dayNum) => {
+      <main className="w-full max-w-6xl mx-auto px-3 sm:px-4 pb-4 sm:pb-5 flex-1 flex flex-col justify-center relative z-10">
+        <div className="hidden lg:grid grid-cols-6 grid-rows-4 gap-2.5 w-full h-[calc(100vh-140px)] min-h-[500px]">
+          {GIFT_GRID_LAYOUT.map((spec: GiftSpec) => {
+            const dayNum = spec.day;
             const isUnlocked = testMode || (isDecember && dayNum <= currentDecemberDay);
             const isToday = isDecember && dayNum === currentDecemberDay;
             const isOpened = !!openedDays[dayNum];
             const content = room.days[dayNum];
 
+            let spanClass = '';
+            if (spec.colSpanDesktop === 2 && spec.rowSpanDesktop === 2) {
+              spanClass = 'col-span-2 row-span-2';
+            } else if (spec.colSpanDesktop === 2) {
+              spanClass = 'col-span-2 row-span-1';
+            } else if (spec.rowSpanDesktop === 2) {
+              spanClass = 'col-span-1 row-span-2';
+            } else {
+              spanClass = 'col-span-1 row-span-1';
+            }
+
             return (
-              <DoorCard
-                key={dayNum}
-                dayNumber={dayNum}
-                content={content}
-                isUnlocked={isUnlocked}
-                isToday={isToday}
-                isOpened={isOpened}
-                onOpen={() => handleOpenDoor(dayNum)}
-                onLockedClick={handleLockedClick}
-              />
+              <div key={dayNum} className={`${spanClass} w-full h-full`}>
+                <DoorCard
+                  dayNumber={dayNum}
+                  content={content}
+                  isUnlocked={isUnlocked}
+                  isToday={isToday}
+                  isOpened={isOpened}
+                  spec={spec}
+                  onOpen={() => handleOpenDoor(dayNum)}
+                  onLockedClick={handleLockedClick}
+                />
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="grid lg:hidden grid-cols-3 gap-2 sm:gap-2.5 w-full auto-rows-[minmax(85px,auto)] pb-8">
+          {GIFT_GRID_LAYOUT.map((spec: GiftSpec) => {
+            const dayNum = spec.day;
+            const isUnlocked = testMode || (isDecember && dayNum <= currentDecemberDay);
+            const isToday = isDecember && dayNum === currentDecemberDay;
+            const isOpened = !!openedDays[dayNum];
+            const content = room.days[dayNum];
+
+            let mobileSpanClass = '';
+            if (spec.colSpanMobile === 2 && spec.rowSpanMobile === 2) {
+              mobileSpanClass = 'col-span-2 row-span-2 min-h-[175px]';
+            } else if (spec.colSpanMobile === 2) {
+              mobileSpanClass = 'col-span-2 row-span-1 min-h-[85px]';
+            } else if (spec.rowSpanMobile === 2) {
+              mobileSpanClass = 'col-span-1 row-span-2 min-h-[175px]';
+            } else {
+              mobileSpanClass = 'col-span-1 row-span-1 min-h-[85px]';
+            }
+
+            return (
+              <div key={dayNum} className={`${mobileSpanClass} w-full h-full`}>
+                <DoorCard
+                  dayNumber={dayNum}
+                  content={content}
+                  isUnlocked={isUnlocked}
+                  isToday={isToday}
+                  isOpened={isOpened}
+                  spec={spec}
+                  onOpen={() => handleOpenDoor(dayNum)}
+                  onLockedClick={handleLockedClick}
+                />
+              </div>
             );
           })}
         </div>
