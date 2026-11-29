@@ -1,5 +1,5 @@
 import { initializeApp, getApps, FirebaseApp } from 'firebase/app';
-import { getFirestore, doc, setDoc, getDoc, onSnapshot, Firestore } from 'firebase/firestore';
+import { getFirestore, doc, setDoc, getDoc, deleteDoc, onSnapshot, collection, getDocs, Firestore } from 'firebase/firestore';
 import { RoomConfig, FirebaseConfigState } from '../types';
 import { INITIAL_ROOMS } from './defaultData';
 import { STATIC_FIREBASE_CONFIG } from '../firebaseConfig';
@@ -122,16 +122,19 @@ export const getRoomData = async (roomId: string): Promise<RoomConfig | null> =>
 
 export const saveRoomData = async (room: RoomConfig): Promise<void> => {
   const localRooms = getLocalRooms();
-  localRooms[room.id] = {
+  const roomToSave: RoomConfig = {
     ...room,
     updatedAt: new Date().toISOString(),
   };
+
+  localRooms[room.id] = roomToSave;
   saveLocalRooms(localRooms);
 
   if (firestoreDb) {
     try {
       const docRef = doc(firestoreDb, 'rooms', room.id);
-      await setDoc(docRef, localRooms[room.id], { merge: true });
+      const sanitized = JSON.parse(JSON.stringify(roomToSave));
+      await setDoc(docRef, sanitized, { merge: true });
     } catch (err) {
       console.error('Failed to sync room to Firestore:', err);
     }
@@ -142,6 +145,67 @@ export const deleteRoomData = async (roomId: string): Promise<void> => {
   const localRooms = getLocalRooms();
   delete localRooms[roomId];
   saveLocalRooms(localRooms);
+
+  if (firestoreDb) {
+    try {
+      const docRef = doc(firestoreDb, 'rooms', roomId);
+      await deleteDoc(docRef);
+    } catch (err) {
+      console.error('Failed to delete room from Firestore:', err);
+    }
+  }
+};
+
+export const fetchAllRooms = async (): Promise<Record<string, RoomConfig>> => {
+  const localRooms = getLocalRooms();
+
+  if (firestoreDb) {
+    try {
+      const colRef = collection(firestoreDb, 'rooms');
+      const snapshot = await getDocs(colRef);
+      if (!snapshot.empty) {
+        snapshot.forEach((d) => {
+          localRooms[d.id] = d.data() as RoomConfig;
+        });
+        saveLocalRooms(localRooms);
+      }
+    } catch (err) {
+      console.warn('Failed to fetch rooms from Firestore:', err);
+    }
+  }
+
+  return localRooms;
+};
+
+export const subscribeToAllRooms = (callback: (rooms: Record<string, RoomConfig>) => void): (() => void) => {
+  callback(getLocalRooms());
+
+  if (firestoreDb) {
+    try {
+      const colRef = collection(firestoreDb, 'rooms');
+      const unsubscribe = onSnapshot(colRef, (snap) => {
+        const local = getLocalRooms();
+        snap.forEach((docSnap) => {
+          local[docSnap.id] = docSnap.data() as RoomConfig;
+        });
+        saveLocalRooms(local);
+        callback({ ...local });
+      }, (err) => {
+        console.warn('Firestore rooms collection subscription notice:', err);
+      });
+      return unsubscribe;
+    } catch (err) {
+      console.warn('Failed to subscribe to rooms collection:', err);
+    }
+  }
+
+  const storageHandler = (e: StorageEvent) => {
+    if (e.key === STORAGE_KEY_ROOMS) {
+      callback(getLocalRooms());
+    }
+  };
+  window.addEventListener('storage', storageHandler);
+  return () => window.removeEventListener('storage', storageHandler);
 };
 
 export const subscribeToRoom = (roomId: string, callback: (room: RoomConfig) => void): (() => void) => {

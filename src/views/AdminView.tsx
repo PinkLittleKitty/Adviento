@@ -7,7 +7,8 @@ import {
 import { RoomConfig, DayContent, ContentType } from '../types';
 import {
   getLocalRooms, saveRoomData, deleteRoomData, getAdminPin, setAdminPin,
-  getSavedFirebaseConfig, saveFirebaseConfig, exportRoomsJson, importRoomsJson
+  getSavedFirebaseConfig, saveFirebaseConfig, exportRoomsJson, importRoomsJson,
+  subscribeToAllRooms
 } from '../services/storageService';
 import { createBlankRoom } from '../services/defaultData';
 import { Navbar } from '../components/Navbar';
@@ -58,12 +59,15 @@ export const AdminView: React.FC = () => {
   }, [showSettingsModal]);
 
   useEffect(() => {
-    const loaded = getLocalRooms();
-    setRooms(loaded);
-    const roomKeys = Object.keys(loaded);
-    if (roomKeys.length > 0 && !loaded[activeRoomId]) {
-      setActiveRoomId(roomKeys[0]);
-    }
+    const unsub = subscribeToAllRooms((loaded) => {
+      setRooms(loaded);
+      const roomKeys = Object.keys(loaded);
+      if (roomKeys.length > 0) {
+        setActiveRoomId((prev) => (loaded[prev] ? prev : roomKeys[0]));
+      }
+    });
+
+    return () => unsub();
   }, []);
 
   useEffect(() => {
@@ -480,7 +484,8 @@ export const AdminView: React.FC = () => {
 
           <div className="grid grid-cols-6 sm:grid-cols-12 gap-1.5">
             {Array.from({ length: 24 }, (_, i) => i + 1).map((day) => {
-              const isFilled = !!currentRoom?.days[day]?.message;
+              const dayData = currentRoom?.days[day];
+              const isFilled = !!(dayData?.title || dayData?.message || dayData?.imageUrl || dayData?.youtubeUrl || dayData?.couponText || dayData?.riddleQuestion);
               const isSelected = activeDayNum === day;
 
               return (
