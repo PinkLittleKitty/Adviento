@@ -20,21 +20,21 @@ export const App: React.FC = () => {
 
   const cleanHash = currentHash.replace(/^#\/?/, '');
 
-  if (cleanHash === 'admin' || cleanHash.startsWith('admin/')) {
-    return <AdminView />;
-  }
+    if (cleanHash === 'admin' || cleanHash.startsWith('admin/') || cleanHash.startsWith('admin?')) {
+      return <AdminView />;
+    }
 
-  if (cleanHash.startsWith('room/')) {
-    const targetRoomId = cleanHash.replace('room/', '').split('?')[0].split('/')[0];
-    if (targetRoomId) {
+    if (cleanHash.startsWith('room/')) {
+      const targetRoomId = cleanHash.replace('room/', '').split('?')[0].split('/')[0];
+      if (targetRoomId) {
+        return <CalendarView roomId={targetRoomId} />;
+      }
+    }
+
+    if (cleanHash && cleanHash !== '' && cleanHash !== '/') {
+      const targetRoomId = cleanHash.split('?')[0].split('/')[0];
       return <CalendarView roomId={targetRoomId} />;
     }
-  }
 
-  if (cleanHash && cleanHash !== '' && cleanHash !== '/') {
-    const targetRoomId = cleanHash.split('?')[0].split('/')[0];
-    return <CalendarView roomId={targetRoomId} />;
-  }
-
-  return <HomeView />;
-};
+    return <HomeView />;
+  };

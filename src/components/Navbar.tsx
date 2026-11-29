@@ -17,6 +17,7 @@ interface NavbarProps {
   isAdmin?: boolean;
   testMode?: boolean;
   onToggleTestMode?: () => void;
+  roomId?: string;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -28,6 +29,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   isAdmin = false,
   testMode = false,
   onToggleTestMode,
+  roomId,
 }) => {
   return (
     <header className="sticky top-0 z-30 w-full bg-gradient-to-b from-[#1b0308]/95 via-[#1b0308]/85 to-transparent backdrop-blur-md border-b border-[#e8bc66]/20 px-3 sm:px-6 py-2.5">
@@ -104,11 +106,10 @@ export const Navbar: React.FC<NavbarProps> = ({
             <button
               type="button"
               onClick={onToggleTestMode}
-              className={`h-8 px-2.5 rounded-full border text-xs flex items-center gap-1.5 transition-colors cursor-pointer focus-ring ${
-                testMode
+              className={`h-8 px-2.5 rounded-full border text-xs flex items-center gap-1.5 transition-colors cursor-pointer focus-ring ${testMode
                   ? 'bg-amber-500/20 text-amber-300 border-amber-500/50 font-medium font-mono text-[11px]'
                   : 'bg-white/[0.04] hover:bg-white/[0.1] border-white/10 text-white/40 hover:text-white/80 text-[11px]'
-              }`}
+                }`}
               title="Modo de prueba local (desbloquea todas las puertas para testing)"
             >
               <Bug className="w-3.5 h-3.5 stroke-[1.5]" />
@@ -119,7 +120,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
           {!isAdmin ? (
             <a
-              href="#/admin"
+              href={roomId ? `#/admin?room=${roomId}` : '#/admin'}
               className="h-8 w-8 sm:w-auto sm:px-3 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-xs text-white/70 hover:text-white flex items-center justify-center gap-1.5 transition-colors focus-ring backdrop-blur-sm shadow-sm"
               title="Panel de administración"
             >

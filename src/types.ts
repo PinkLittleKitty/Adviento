@@ -26,6 +26,14 @@ export interface RoomConfig {
   days: Record<number, DayContent>;
   createdAt: string;
   updatedAt: string;
+  editPin?: string;
+}
+
+export type AdminRole = 'master' | 'editor';
+
+export interface AdminAuthSession {
+  role: AdminRole;
+  roomId?: string;
 }
 
 export interface FirebaseConfigState {

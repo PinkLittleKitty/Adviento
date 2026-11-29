@@ -136,6 +136,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ roomId }) => {
         onCopyLink={copyRoomLink}
         testMode={testMode}
         onToggleTestMode={handleToggleTestMode}
+        roomId={roomId}
       />
 
       <div className="w-full text-center pt-2 pb-1 relative z-10 flex-shrink-0 select-none">

@@ -1,12 +1,13 @@
 import { initializeApp, getApps, FirebaseApp } from 'firebase/app';
 import { getFirestore, doc, setDoc, getDoc, deleteDoc, onSnapshot, collection, getDocs, Firestore } from 'firebase/firestore';
-import { RoomConfig, FirebaseConfigState } from '../types';
+import { RoomConfig, FirebaseConfigState, AdminAuthSession, AdminRole } from '../types';
 import { INITIAL_ROOMS } from './defaultData';
 import { STATIC_FIREBASE_CONFIG } from '../firebaseConfig';
 
 const STORAGE_KEY_ROOMS = 'adviento_rooms_data_v2';
 const STORAGE_KEY_FIREBASE = 'adviento_firebase_config_v1';
 const STORAGE_KEY_ADMIN_PIN = 'adviento_admin_pin_v1';
+const STORAGE_KEY_ADMIN_AUTH_SESSION = 'adviento_admin_auth_session';
 
 let firebaseApp: FirebaseApp | null = null;
 let firestoreDb: Firestore | null = null;
@@ -80,17 +81,84 @@ export const setAdminPin = (pin: string) => {
   localStorage.setItem(STORAGE_KEY_ADMIN_PIN, pin);
 };
 
+export const getAdminAuthSession = (): AdminAuthSession | null => {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY_ADMIN_AUTH_SESSION);
+    if (raw) {
+      const parsed = JSON.parse(raw) as AdminAuthSession;
+      if (parsed && (parsed.role === 'master' || parsed.role === 'editor')) {
+        return parsed;
+      }
+    }
+    if (localStorage.getItem('adviento_admin_auth') === 'true') {
+      return { role: 'master' };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+};
+
+export const setAdminAuthSession = (session: AdminAuthSession | null) => {
+  if (session) {
+    localStorage.setItem(STORAGE_KEY_ADMIN_AUTH_SESSION, JSON.stringify(session));
+    localStorage.setItem('adviento_admin_auth', 'true');
+  } else {
+    localStorage.removeItem(STORAGE_KEY_ADMIN_AUTH_SESSION);
+    localStorage.removeItem('adviento_admin_auth');
+  }
+};
+
+export const validateAdminPin = (
+  pin: string,
+  requestedRoomId?: string
+): { valid: boolean; role?: AdminRole; roomId?: string } => {
+  const master = getAdminPin().trim();
+  const trimmed = pin.trim();
+
+  if (trimmed === master) {
+    return { valid: true, role: 'master' };
+  }
+
+  const rooms = getLocalRooms();
+
+  if (requestedRoomId && rooms[requestedRoomId] && rooms[requestedRoomId].editPin === trimmed) {
+    return { valid: true, role: 'editor', roomId: requestedRoomId };
+  }
+
+  const foundRoom = Object.values(rooms).find((r) => r.editPin && r.editPin.trim() === trimmed);
+  if (foundRoom) {
+    return { valid: true, role: 'editor', roomId: foundRoom.id };
+  }
+
+  return { valid: false };
+};
+
+const ensureRoomPins = (rooms: Record<string, RoomConfig>): Record<string, RoomConfig> => {
+  let changed = false;
+  Object.keys(rooms).forEach((key) => {
+    if (!rooms[key].editPin) {
+      rooms[key].editPin = key === 'mama' ? '1224' : Math.floor(1000 + Math.random() * 9000).toString();
+      changed = true;
+    }
+  });
+  if (changed) {
+    localStorage.setItem(STORAGE_KEY_ROOMS, JSON.stringify(rooms));
+  }
+  return rooms;
+};
+
 export const getLocalRooms = (): Record<string, RoomConfig> => {
   try {
     const raw = localStorage.getItem(STORAGE_KEY_ROOMS);
     if (!raw) {
       saveLocalRooms(INITIAL_ROOMS);
-      return INITIAL_ROOMS;
+      return ensureRoomPins(INITIAL_ROOMS);
     }
     const parsed = JSON.parse(raw);
-    return parsed && Object.keys(parsed).length > 0 ? parsed : INITIAL_ROOMS;
+    return ensureRoomPins(parsed && Object.keys(parsed).length > 0 ? parsed : INITIAL_ROOMS);
   } catch {
-    return INITIAL_ROOMS;
+    return ensureRoomPins(INITIAL_ROOMS);
   }
 };
 
@@ -108,6 +176,9 @@ export const getRoomData = async (roomId: string): Promise<RoomConfig | null> =>
       const snapshot = await getDoc(docRef);
       if (snapshot.exists()) {
         const cloudRoom = snapshot.data() as RoomConfig;
+        if (!cloudRoom.editPin && localRoom?.editPin) {
+          cloudRoom.editPin = localRoom.editPin;
+        }
         localRooms[roomId] = cloudRoom;
         saveLocalRooms(localRooms);
         return cloudRoom;
@@ -124,6 +195,7 @@ export const saveRoomData = async (room: RoomConfig): Promise<void> => {
   const localRooms = getLocalRooms();
   const roomToSave: RoomConfig = {
     ...room,
+    editPin: room.editPin || localRooms[room.id]?.editPin || Math.floor(1000 + Math.random() * 9000).toString(),
     updatedAt: new Date().toISOString(),
   };
 
@@ -165,8 +237,10 @@ export const fetchAllRooms = async (): Promise<Record<string, RoomConfig>> => {
       const snapshot = await getDocs(colRef);
       if (!snapshot.empty) {
         snapshot.forEach((d) => {
-          localRooms[d.id] = d.data() as RoomConfig;
+          const r = d.data() as RoomConfig;
+          localRooms[d.id] = r;
         });
+        ensureRoomPins(localRooms);
         saveLocalRooms(localRooms);
       }
     } catch (err) {
@@ -188,6 +262,7 @@ export const subscribeToAllRooms = (callback: (rooms: Record<string, RoomConfig>
         snap.forEach((docSnap) => {
           local[docSnap.id] = docSnap.data() as RoomConfig;
         });
+        ensureRoomPins(local);
         saveLocalRooms(local);
         callback({ ...local });
       }, (err) => {
@@ -221,6 +296,9 @@ export const subscribeToRoom = (roomId: string, callback: (room: RoomConfig) => 
         if (snap.exists()) {
           const cloudRoom = snap.data() as RoomConfig;
           const current = getLocalRooms();
+          if (!cloudRoom.editPin && current[roomId]?.editPin) {
+            cloudRoom.editPin = current[roomId].editPin;
+          }
           current[roomId] = cloudRoom;
           saveLocalRooms(current);
           callback(cloudRoom);
