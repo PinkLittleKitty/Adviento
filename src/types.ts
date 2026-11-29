@@ -1,0 +1,41 @@
+export type ContentType = 'letter' | 'photo' | 'music' | 'coupon' | 'riddle';
+
+export interface DayContent {
+  dayNumber: number;
+  title: string;
+  message: string;
+  imageUrl?: string;
+  youtubeUrl?: string;
+  surpriseType?: ContentType;
+  couponText?: string;
+  riddleQuestion?: string;
+  riddleAnswer?: string;
+  unlockedAt?: string;
+}
+
+export interface RoomConfig {
+  id: string;
+  name: string;
+  recipientName: string;
+  welcomeMessage: string;
+  theme: 'classic-red' | 'winter-pine' | 'midnight-gold' | 'cozy-candle';
+  days: Record<number, DayContent>;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface FirebaseConfigState {
+  apiKey: string;
+  authDomain: string;
+  projectId: string;
+  storageBucket?: string;
+  messagingSenderId?: string;
+  appId: string;
+}
+
+export interface AppState {
+  rooms: Record<string, RoomConfig>;
+  activeRoomId: string;
+  adminPin: string;
+  firebaseConfig?: FirebaseConfigState;
+}
