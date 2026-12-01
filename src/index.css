@@ -109,6 +109,19 @@
   will-change: transform, opacity;
 }
 
+@keyframes todayGlow {
+  0%, 100% {
+    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.9), 0 0 16px rgba(245, 213, 147, 0.45);
+  }
+  50% {
+    box-shadow: 0 0 0 2px rgba(255, 255, 255, 1), 0 0 28px rgba(245, 213, 147, 0.85);
+  }
+}
+
+.animate-today-glow {
+  animation: todayGlow 2.4s ease-in-out infinite;
+}
+
 @layer utilities {
   .focus-ring {
     outline: none;

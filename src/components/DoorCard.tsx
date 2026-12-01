@@ -291,35 +291,39 @@ export const DoorCard: React.FC<DoorCardProps> = ({
       onClick={handleClick}
       onKeyDown={handleKeyDown}
       aria-label={`Día ${dayNumber}, ${isOpened ? 'abierto' : isToday ? 'disponible hoy' : isUnlocked ? 'disponible' : 'bloqueado'}`}
-      className={`group relative w-full h-full min-h-[70px] sm:min-h-[82px] text-left cursor-pointer select-none transition-transform duration-300 transform-gpu hover:-translate-y-1 hover:scale-[1.01] active:translate-y-0 focus-ring shadow-gift hover:shadow-giftHover ${!isUnlocked ? 'brightness-90 hover:brightness-100' : ''
+      className={`group relative w-full h-full min-h-0 text-left cursor-pointer select-none transition-transform duration-300 transform-gpu hover:-translate-y-1 hover:scale-[1.01] active:translate-y-0 focus-ring shadow-gift hover:shadow-giftHover ${!isUnlocked ? 'brightness-90 hover:brightness-100' : ''
         }`}
     >
-      <div
-        className={`relative w-full h-full min-h-[70px] sm:min-h-[82px] rounded-[10px] sm:rounded-card p-2 sm:p-2.5 flex flex-col justify-center items-center z-0 overflow-hidden ${theme.innerBg
-          }`}
-      >
-        <div className="absolute inset-0 pointer-events-none opacity-40 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-[#fff8ed] via-[#ebd7be] to-[#d8bea0]" />
-
-        <div className="absolute top-1.5 left-2 z-10 select-none pointer-events-none">
-          <div className="px-1.5 py-0.5 rounded-[2px] border border-[#8a241c]/60 bg-[#faf5ec]/90 shadow-sm -rotate-6">
-            <span className="font-serif italic text-[11px] sm:text-xs font-bold text-[#8a241c] leading-none block">
-              № {dayNumber}
-            </span>
-          </div>
-        </div>
-
+      {(isOpened || animatingLid) ? (
         <div
-          className={`relative z-10 w-full flex items-center justify-center ${animatingLid ? 'animate-analogue-reveal' : ''
+          className={`relative w-full h-full min-h-0 rounded-[10px] sm:rounded-card p-2 sm:p-2.5 flex flex-col justify-center items-center z-0 overflow-hidden ${theme.innerBg
             }`}
         >
-          <AnalogRevealedItem surprise={surprise} dayNumber={dayNumber} />
+          <div className="absolute inset-0 pointer-events-none opacity-40 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-[#fff8ed] via-[#ebd7be] to-[#d8bea0]" />
+
+          <div className="absolute top-1.5 left-2 z-10 select-none pointer-events-none">
+            <div className="px-1.5 py-0.5 rounded-[2px] border border-[#8a241c]/60 bg-[#faf5ec]/90 shadow-sm -rotate-6">
+              <span className="font-serif italic text-[11px] sm:text-xs font-bold text-[#8a241c] leading-none block">
+                № {dayNumber}
+              </span>
+            </div>
+          </div>
+
+          <div
+            className={`relative z-10 w-full flex items-center justify-center ${animatingLid ? 'animate-analogue-reveal' : ''
+              }`}
+          >
+            <AnalogRevealedItem surprise={surprise} dayNumber={dayNumber} />
+          </div>
         </div>
-      </div>
+      ) : (
+        <div className="w-full h-full min-h-0" />
+      )}
 
       {!isOpened && (
         <div
-          className={`absolute inset-0 z-20 rounded-[10px] sm:rounded-card flex flex-col justify-between overflow-visible ${theme.cardBg
-            } ${theme.border} border ${isToday ? 'ring-2 ring-white shadow-today animate-pulse' : ''
+          className={`absolute inset-0 z-20 rounded-[10px] sm:rounded-card flex flex-col justify-between overflow-hidden ${theme.cardBg
+            } ${theme.border} border ${isToday && !animatingLid ? 'animate-today-glow' : ''
             } ${animatingLid ? 'animate-analogue-lid pointer-events-none' : ''}`}
         >
           <div
@@ -388,18 +392,20 @@ export const DoorCard: React.FC<DoorCardProps> = ({
           </div>
 
           <div className="relative z-10 p-2 sm:p-2.5 flex items-start justify-between">
-            <span
-              className={`font-serif leading-none select-none font-bold italic tracking-tight drop-shadow-sm ${isDay24 ? 'text-3xl sm:text-4xl text-[#2a1700]' : `text-xl sm:text-2xl ${theme.numberColor}`
-                }`}
-            >
-              {dayNumber}
-            </span>
-
-            {isDay24 && (
-              <span className="text-[8px] sm:text-[9px] font-sans font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-[#2a1700]/15 text-[#2a1700] border border-[#2a1700]/20">
-                El gran día
+            <div className="flex flex-col items-start gap-1">
+              <span
+                className={`font-serif leading-none select-none font-bold italic tracking-tight drop-shadow-sm ${isDay24 ? 'text-3xl sm:text-4xl text-[#2a1700]' : `text-lg sm:text-2xl ${theme.numberColor}`
+                  }`}
+              >
+                {dayNumber}
               </span>
-            )}
+
+              {isDay24 && (
+                <span className="text-[8px] sm:text-[9px] font-sans font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-[#2a1700]/15 text-[#2a1700] border border-[#2a1700]/20">
+                  El gran día
+                </span>
+              )}
+            </div>
 
             {!isUnlocked && (
               <div className="w-5 h-5 rounded-full bg-black/40 border border-white/20 flex items-center justify-center text-white/80 backdrop-blur-sm shadow-sm">

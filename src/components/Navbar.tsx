@@ -35,25 +35,25 @@ export const Navbar: React.FC<NavbarProps> = ({
 }) => {
   return (
     <header className="sticky top-0 z-30 w-full bg-gradient-to-b from-[#1b0308]/95 via-[#1b0308]/85 to-transparent backdrop-blur-md border-b border-[#e8bc66]/20 px-3 sm:px-6 py-2.5">
-      <div className="max-w-6xl mx-auto flex items-center justify-between gap-3 sm:gap-4">
-        <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+      <div className="max-w-7xl mx-auto flex items-center justify-between gap-2 sm:gap-4">
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
           <a
             href="#/"
-            className="flex items-center gap-2 group text-[#fff6eb] hover:text-[#eed08f] transition-colors focus-ring rounded-subtle p-0.5"
+            className="flex items-center gap-2 group text-[#fff6eb] hover:text-[#eed08f] transition-colors focus-ring rounded-subtle p-0.5 flex-shrink-0"
             aria-label="Ir al inicio"
           >
-            <span className="font-serif text-xl sm:text-2xl tracking-tight font-bold">Adviento</span>
+            <span className="font-serif text-lg sm:text-2xl tracking-tight font-bold">Adviento</span>
           </a>
 
           {roomName && (
             <>
-              <div className="h-4 w-[1px] bg-white/20 hidden sm:block" />
-              <div className="flex flex-col sm:flex-row sm:items-center sm:gap-2 leading-tight min-w-0">
-                <span className="font-serif text-xs sm:text-sm text-[#eed08f] font-medium truncate max-w-[110px] sm:max-w-[180px]">
+              <div className="h-4 w-[1px] bg-white/20 hidden sm:block flex-shrink-0" />
+              <div className="hidden sm:flex flex-col md:flex-row md:items-center md:gap-2 leading-tight min-w-0">
+                <span className="font-serif text-xs sm:text-sm text-[#eed08f] font-medium truncate max-w-[130px] md:max-w-[200px]">
                   {roomName}
                 </span>
                 {recipientName && (
-                  <span className="text-[10px] sm:text-xs text-white/50 truncate hidden xs:inline">
+                  <span className="text-[10px] sm:text-xs text-white/50 truncate hidden md:inline">
                     para <strong className="text-white/80 font-medium">{recipientName}</strong>
                   </span>
                 )}
@@ -62,16 +62,16 @@ export const Navbar: React.FC<NavbarProps> = ({
           )}
         </div>
 
-        <div className="flex items-center">
+        <div className="flex items-center flex-shrink-0">
           {totalOpened !== undefined ? (
-            <div className="h-8 px-2.5 sm:px-3.5 rounded-full bg-[#2a060e]/80 border border-[#e8bc66]/30 shadow-gift flex items-center gap-2 sm:gap-2.5 backdrop-blur-sm">
+            <div className="h-8 px-2.5 sm:px-3.5 rounded-full bg-[#2a060e]/80 border border-[#e8bc66]/30 shadow-gift flex items-center gap-2 sm:gap-2.5 backdrop-blur-sm whitespace-nowrap">
               <div className="flex items-center gap-1.5 text-xs text-[#eed08f]">
                 <Gift className="w-3.5 h-3.5 text-[#eed08f] flex-shrink-0" />
                 <span className="font-mono text-[11px] sm:text-xs font-bold">{totalOpened}/24</span>
-                <span className="text-[10px] text-white/50 uppercase tracking-wider hidden md:inline">abiertos</span>
+                <span className="text-[10px] text-white/50 uppercase tracking-wider hidden lg:inline">abiertos</span>
               </div>
-              <div className="h-3 w-[1px] bg-white/20 hidden sm:block" />
-              <div className="hidden sm:flex items-center">
+              <div className="h-3 w-[1px] bg-white/20 hidden md:block" />
+              <div className="hidden md:flex items-center">
                 <CountdownTimer bare />
               </div>
             </div>

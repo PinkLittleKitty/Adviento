@@ -147,10 +147,13 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ roomId }) => {
         onResetProgress={totalOpened > 0 ? handleResetProgress : undefined}
       />
 
-      <div className="w-full text-center pt-2 pb-1 relative z-10 flex-shrink-0 select-none">
+      <div className="w-full text-center pt-2 pb-1.5 px-3 relative z-10 flex-shrink-0 select-none flex flex-col items-center gap-1">
         <p className="text-xs sm:text-sm text-[#eed08f]/85 font-serif tracking-wider font-normal">
-          Hay 24 regalos esperándote
+          Hay 24 regalos esperándote{room.recipientName ? `, ${room.recipientName}` : ''}
         </p>
+        <div className="md:hidden">
+          <CountdownTimer bare />
+        </div>
       </div>
 
       {lockedNotice && (
@@ -164,8 +167,8 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ roomId }) => {
         </div>
       )}
 
-      <main className="w-full max-w-6xl mx-auto px-3 sm:px-4 pb-3 sm:pb-4 flex-1 flex flex-col justify-center relative z-10">
-        <div className="hidden lg:grid grid-cols-6 grid-rows-4 gap-2.5 w-full h-[calc(100vh-115px)] min-h-[510px]">
+      <main className="w-full max-w-7xl mx-auto px-3 sm:px-5 pb-3 sm:pb-4 flex-1 min-h-0 flex flex-col relative z-10">
+        <div className="hidden lg:grid grid-cols-8 grid-rows-4 gap-2.5 w-full h-full flex-1 min-h-0">
           {GIFT_GRID_LAYOUT.map((spec: GiftSpec) => {
             const dayNum = spec.day;
             const isUnlocked = testMode || (isDecember && dayNum <= currentDecemberDay);
@@ -173,19 +176,15 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ roomId }) => {
             const isOpened = !!openedDays[dayNum];
             const content = room.days[dayNum];
 
-            let spanClass = '';
-            if (spec.colSpanDesktop === 2 && spec.rowSpanDesktop === 2) {
-              spanClass = 'col-span-2 row-span-2';
-            } else if (spec.colSpanDesktop === 2) {
-              spanClass = 'col-span-2 row-span-1';
-            } else if (spec.rowSpanDesktop === 2) {
-              spanClass = 'col-span-1 row-span-2';
-            } else {
-              spanClass = 'col-span-1 row-span-1';
-            }
-
             return (
-              <div key={dayNum} className={`${spanClass} w-full h-full`}>
+              <div
+                key={dayNum}
+                style={{
+                  gridColumn: `${spec.colDesktop} / span ${spec.colSpanDesktop}`,
+                  gridRow: `${spec.rowDesktop} / span ${spec.rowSpanDesktop}`,
+                }}
+                className="w-full h-full min-h-0"
+              >
                 <DoorCard
                   dayNumber={dayNum}
                   content={content}
@@ -201,7 +200,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ roomId }) => {
           })}
         </div>
 
-        <div className="grid lg:hidden grid-cols-3 gap-2 sm:gap-2.5 w-full auto-rows-[minmax(85px,auto)] pb-8">
+        <div className="grid lg:hidden grid-cols-3 gap-2.5 sm:gap-3 w-full max-w-lg mx-auto auto-rows-[108px] sm:auto-rows-[126px] pb-10">
           {GIFT_GRID_LAYOUT.map((spec: GiftSpec) => {
             const dayNum = spec.day;
             const isUnlocked = testMode || (isDecember && dayNum <= currentDecemberDay);
@@ -209,19 +208,15 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ roomId }) => {
             const isOpened = !!openedDays[dayNum];
             const content = room.days[dayNum];
 
-            let mobileSpanClass = '';
-            if (spec.colSpanMobile === 2 && spec.rowSpanMobile === 2) {
-              mobileSpanClass = 'col-span-2 row-span-2 min-h-[175px]';
-            } else if (spec.colSpanMobile === 2) {
-              mobileSpanClass = 'col-span-2 row-span-1 min-h-[85px]';
-            } else if (spec.rowSpanMobile === 2) {
-              mobileSpanClass = 'col-span-1 row-span-2 min-h-[175px]';
-            } else {
-              mobileSpanClass = 'col-span-1 row-span-1 min-h-[85px]';
-            }
-
             return (
-              <div key={dayNum} className={`${mobileSpanClass} w-full h-full`}>
+              <div
+                key={dayNum}
+                style={{
+                  gridColumn: `${spec.colMobile} / span ${spec.colSpanMobile}`,
+                  gridRow: `${spec.rowMobile} / span ${spec.rowSpanMobile}`,
+                }}
+                className="w-full h-full min-h-0"
+              >
                 <DoorCard
                   dayNumber={dayNum}
                   content={content}

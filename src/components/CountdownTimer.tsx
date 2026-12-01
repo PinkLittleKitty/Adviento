@@ -59,11 +59,11 @@ export const CountdownTimer: React.FC<CountdownTimerProps> = ({ bare = false }) 
     return (
       <div
         aria-label={`Tiempo restante hasta Navidad: ${timeLeft.days} días, ${timeLeft.hours} horas, ${timeLeft.minutes} minutos`}
-        className="flex items-center gap-1.5 text-xs text-secondary/90"
+        className="flex items-center gap-1.5 text-xs text-secondary/90 whitespace-nowrap"
       >
-        <Clock className="w-3.5 h-3.5 stroke-[1.8] text-[#eed08f]" />
-        <span className="hidden md:inline text-white/50 text-[11px]">Navidad en</span>
-        <span className="font-mono tnum text-[#eed08f] font-semibold text-[11px] sm:text-xs tracking-tight">
+        <Clock className="w-3.5 h-3.5 stroke-[1.8] text-[#eed08f] flex-shrink-0" />
+        <span className="hidden lg:inline text-white/50 text-[11px]">Navidad en</span>
+        <span className="font-mono tnum text-[#eed08f] font-semibold text-[11px] sm:text-xs tracking-tight whitespace-nowrap">
           {timeLeft.days}d {String(timeLeft.hours).padStart(2, '0')}h {String(timeLeft.minutes).padStart(2, '0')}m {String(timeLeft.seconds).padStart(2, '0')}s
         </span>
       </div>
