@@ -68,7 +68,7 @@ export const DayModal: React.FC<DayModalProps> = ({
   const getYouTubeEmbedUrl = (url?: string) => {
     if (!url) return null;
     const match = url.match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([\w-]{11})/);
-    return match ? `https://www.youtube.com/embed/${match[1]}?rel=0` : null;
+    return match ? `https://www.youtube-nocookie.com/embed/${match[1]}?rel=0` : null;
   };
 
   const embedUrl = getYouTubeEmbedUrl(content.youtubeUrl);
@@ -330,8 +330,9 @@ export const DayModal: React.FC<DayModalProps> = ({
                 <iframe
                   src={embedUrl}
                   title="Canción del día"
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  allow="picture-in-picture; fullscreen"
                   allowFullScreen
+                  referrerPolicy="strict-origin-when-cross-origin"
                   className="w-full h-full border-0"
                 />
               </div>

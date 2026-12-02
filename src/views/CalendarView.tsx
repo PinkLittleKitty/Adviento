@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Check, Info, Share2 } from 'lucide-react';
-import { RoomConfig, DayContent } from '../types';
+import { RoomConfig } from '../types';
 import { subscribeToRoom, getLocalRooms } from '../services/storageService';
 import { DoorCard } from '../components/DoorCard';
 import { DayModal } from '../components/DayModal';
@@ -24,9 +24,10 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ roomId }) => {
     return localStorage.getItem('adviento_test_mode') === 'true';
   });
   const [copiedLink, setCopiedLink] = useState(false);
+  const [, setTimeSyncTick] = useState(0);
 
   useEffect(() => {
-    syncServerTime();
+    syncServerTime().then(() => setTimeSyncTick((n) => n + 1));
     setRoom(null);
     setIsLoading(true);
 

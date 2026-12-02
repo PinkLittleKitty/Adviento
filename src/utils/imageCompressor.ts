@@ -1,8 +1,9 @@
 export const compressImageFile = (
   file: File,
-  maxWidth: number = 1200,
-  maxHeight: number = 1200,
-  quality: number = 0.8
+  maxWidth: number = 900,
+  maxHeight: number = 900,
+  quality: number = 0.72,
+  maxBase64Chars: number = 110_000
 ): Promise<string> => {
   return new Promise((resolve, reject) => {
     if (!file.type.startsWith('image/')) {
@@ -39,12 +40,18 @@ export const compressImageFile = (
         return;
       }
 
+      ctx.fillStyle = '#120307';
+      ctx.fillRect(0, 0, width, height);
       ctx.drawImage(img, 0, 0, width, height);
 
-      const mimeType = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
-      const outputQuality = mimeType === 'image/png' ? undefined : quality;
+      let currentQuality = quality;
+      let result = canvas.toDataURL('image/jpeg', currentQuality);
 
-      const result = canvas.toDataURL(mimeType, outputQuality);
+      while (result.length > maxBase64Chars && currentQuality > 0.35) {
+        currentQuality = Math.max(0.35, currentQuality - 0.1);
+        result = canvas.toDataURL('image/jpeg', currentQuality);
+      }
+
       resolve(result);
     };
 

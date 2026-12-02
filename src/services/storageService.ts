@@ -1,6 +1,6 @@
 import { initializeApp, getApps, FirebaseApp } from 'firebase/app';
-import { getFirestore, doc, setDoc, getDoc, deleteDoc, onSnapshot, collection, getDocs, Firestore } from 'firebase/firestore';
-import { RoomConfig, FirebaseConfigState, AdminAuthSession, AdminRole } from '../types';
+import { getFirestore, doc, setDoc, updateDoc, deleteField, getDoc, deleteDoc, onSnapshot, collection, getDocs, Firestore } from 'firebase/firestore';
+import { RoomConfig, DayContent, FirebaseConfigState, AdminAuthSession, AdminRole } from '../types';
 import { INITIAL_ROOMS } from './defaultData';
 import { STATIC_FIREBASE_CONFIG } from '../firebaseConfig';
 
@@ -141,6 +141,19 @@ export const validateAdminPin = (
   return { valid: false };
 };
 
+export const validateAdminPinAsync = async (
+  pin: string,
+  requestedRoomId?: string
+): Promise<{ valid: boolean; role?: AdminRole; roomId?: string }> => {
+  const localCheck = validateAdminPin(pin, requestedRoomId);
+  if (localCheck.valid) {
+    return localCheck;
+  }
+
+  await fetchAllRooms();
+  return validateAdminPin(pin, requestedRoomId);
+};
+
 const ensureRoomPins = (rooms: Record<string, RoomConfig>): Record<string, RoomConfig> => {
   let changed = false;
   Object.keys(rooms).forEach((key) => {
@@ -204,6 +217,16 @@ export interface SaveRoomResult {
   error?: string;
 }
 
+const MAX_FIRESTORE_DOC_BYTES = 980_000;
+
+export const getRoomByteSize = (room: RoomConfig): number => {
+  try {
+    return new TextEncoder().encode(JSON.stringify(room)).length;
+  } catch {
+    return JSON.stringify(room).length;
+  }
+};
+
 export const saveRoomData = async (room: RoomConfig): Promise<SaveRoomResult> => {
   const localRooms = getLocalRooms();
   const roomToSave: RoomConfig = {
@@ -220,13 +243,84 @@ export const saveRoomData = async (room: RoomConfig): Promise<SaveRoomResult> =>
     return { synced: false, error: 'Firebase no está configurado' };
   }
 
+  const sanitized = JSON.parse(JSON.stringify(roomToSave));
+  const byteSize = getRoomByteSize(sanitized);
+  if (byteSize > MAX_FIRESTORE_DOC_BYTES) {
+    return {
+      synced: false,
+      error: 'El calendario superó el límite de 1 MB de la nube. Usá fotos más livianas o links de imágenes.',
+    };
+  }
+
   try {
     const docRef = doc(db, 'rooms', room.id);
-    const sanitized = JSON.parse(JSON.stringify(roomToSave));
     await setDoc(docRef, sanitized);
     return { synced: true };
   } catch (err) {
     console.error('Failed to sync room to Firestore:', err);
+    const message = err instanceof Error ? err.message : String(err);
+    return { synced: false, error: message };
+  }
+};
+
+export const saveDayData = async (
+  room: RoomConfig,
+  dayNumber: number,
+  dayContent: DayContent | null
+): Promise<SaveRoomResult> => {
+  const localRooms = getLocalRooms();
+  const newDays = { ...(localRooms[room.id]?.days || room.days) };
+  if (dayContent) {
+    newDays[dayNumber] = dayContent;
+  } else {
+    delete newDays[dayNumber];
+  }
+
+  const updatedAt = new Date().toISOString();
+  const roomToSave: RoomConfig = {
+    ...room,
+    days: newDays,
+    editPin: room.editPin || localRooms[room.id]?.editPin || Math.floor(1000 + Math.random() * 9000).toString(),
+    updatedAt,
+  };
+
+  localRooms[room.id] = roomToSave;
+  saveLocalRooms(localRooms);
+
+  const db = ensureFirestore();
+  if (!db) {
+    return { synced: false, error: 'Firebase no está configurado' };
+  }
+
+  const sanitizedRoom = JSON.parse(JSON.stringify(roomToSave));
+  if (getRoomByteSize(sanitizedRoom) > MAX_FIRESTORE_DOC_BYTES) {
+    return {
+      synced: false,
+      error: 'El calendario superó el límite de 1 MB de la nube. Usá fotos más livianas o links de imágenes.',
+    };
+  }
+
+  const docRef = doc(db, 'rooms', room.id);
+  try {
+    const sanitizedDay = dayContent ? JSON.parse(JSON.stringify(dayContent)) : deleteField();
+    await updateDoc(docRef, {
+      [`days.${dayNumber}`]: sanitizedDay,
+      updatedAt,
+    });
+    return { synced: true };
+  } catch (err: unknown) {
+    const code = (err as { code?: string })?.code;
+    if (code === 'not-found') {
+      try {
+        await setDoc(docRef, sanitizedRoom);
+        return { synced: true };
+      } catch (setErr) {
+        console.error('Failed to create room in Firestore:', setErr);
+        const msg = setErr instanceof Error ? setErr.message : String(setErr);
+        return { synced: false, error: msg };
+      }
+    }
+    console.error('Failed to sync day to Firestore:', err);
     const message = err instanceof Error ? err.message : String(err);
     return { synced: false, error: message };
   }

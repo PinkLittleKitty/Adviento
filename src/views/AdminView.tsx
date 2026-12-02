@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Plus, Trash2, Copy, Check, Save, Settings,
   Lock, KeyRound, Image, Music, Ticket, HelpCircle,
@@ -6,9 +6,9 @@ import {
 } from 'lucide-react';
 import { RoomConfig, DayContent, ContentType, AdminAuthSession } from '../types';
 import {
-  getLocalRooms, saveRoomData, deleteRoomData, getAdminPin, setAdminPin,
+  getLocalRooms, saveRoomData, saveDayData, deleteRoomData, getAdminPin, setAdminPin,
   getSavedFirebaseConfig, saveFirebaseConfig, exportRoomsJson, importRoomsJson,
-  subscribeToAllRooms, getAdminAuthSession, setAdminAuthSession, validateAdminPin
+  subscribeToAllRooms, getAdminAuthSession, setAdminAuthSession, validateAdminPinAsync
 } from '../services/storageService';
 import { createBlankRoom } from '../services/defaultData';
 import { Navbar } from '../components/Navbar';
@@ -60,7 +60,10 @@ export const AdminView: React.FC = () => {
   const isMasterAdmin = authSession?.role === 'master';
   const isAuthenticated = !!authSession;
 
+  const loadedDaySignatureRef = useRef<string>('');
+
   useEffect(() => {
+    let cancelled = false;
     const hash = window.location.hash || '';
     const qIndex = hash.indexOf('?');
     if (qIndex !== -1) {
@@ -68,21 +71,26 @@ export const AdminView: React.FC = () => {
       const roomParam = params.get('room');
       const pinParam = params.get('pin');
       if (pinParam) {
-        const validation = validateAdminPin(pinParam, roomParam || undefined);
-        if (validation.valid && validation.role) {
-          const session: AdminAuthSession = { role: validation.role, roomId: validation.roomId };
-          setAdminAuthSession(session);
-          setAuthSession(session);
-          if (validation.roomId) {
-            setActiveRoomId(validation.roomId);
-          } else if (roomParam) {
-            setActiveRoomId(roomParam);
+        validateAdminPinAsync(pinParam, roomParam || undefined).then((validation) => {
+          if (cancelled) return;
+          if (validation.valid && validation.role) {
+            const session: AdminAuthSession = { role: validation.role, roomId: validation.roomId };
+            setAdminAuthSession(session);
+            setAuthSession(session);
+            if (validation.roomId) {
+              setActiveRoomId(validation.roomId);
+            } else if (roomParam) {
+              setActiveRoomId(roomParam);
+            }
           }
-        }
+        });
       } else if (roomParam) {
         setActiveRoomId(roomParam);
       }
     }
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
@@ -123,6 +131,11 @@ export const AdminView: React.FC = () => {
     if (currentRoom) {
       setRoomEditPinInput(currentRoom.editPin || '');
       const dayData = currentRoom.days[activeDayNum];
+      const signature = `${currentRoom.id}:${activeDayNum}:${JSON.stringify(dayData ?? null)}`;
+      if (loadedDaySignatureRef.current === signature) {
+        return;
+      }
+      loadedDaySignatureRef.current = signature;
       setEditTitle(dayData?.title || '');
       setEditMessage(dayData?.message || '');
       setEditSurpriseType(dayData?.surpriseType || 'letter');
@@ -145,16 +158,16 @@ export const AdminView: React.FC = () => {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [activeRoomId, activeDayNum, editTitle, editMessage, editSurpriseType, editImageUrl, editYoutubeUrl, editCouponText, editRiddleQuestion, editRiddleAnswer, rooms]);
+  }, [activeRoomId, activeDayNum, editTitle, editMessage, editSurpriseType, editImageUrl, editYoutubeUrl, editCouponText, editCouponCount, editRiddleQuestion, editRiddleOptions, editRiddleAnswer, rooms]);
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     const hash = window.location.hash || '';
     const qIndex = hash.indexOf('?');
     const params = qIndex !== -1 ? new URLSearchParams(hash.slice(qIndex)) : new URLSearchParams();
     const roomParam = params.get('room') || undefined;
 
-    const validation = validateAdminPin(pinInput, roomParam);
+    const validation = await validateAdminPinAsync(pinInput, roomParam);
     if (validation.valid && validation.role) {
       const session: AdminAuthSession = { role: validation.role, roomId: validation.roomId };
       setAdminAuthSession(session);
@@ -180,15 +193,6 @@ export const AdminView: React.FC = () => {
   const handleClearDay = async () => {
     if (!currentRoom) return;
 
-    const newDays = { ...currentRoom.days };
-    delete newDays[activeDayNum];
-
-    const updatedRoom: RoomConfig = {
-      ...currentRoom,
-      days: newDays,
-      updatedAt: new Date().toISOString(),
-    };
-
     setEditTitle('');
     setEditMessage('');
     setEditSurpriseType('letter');
@@ -200,7 +204,8 @@ export const AdminView: React.FC = () => {
     setEditRiddleOptions('');
     setEditRiddleAnswer('');
 
-    const result = await saveRoomData(updatedRoom);
+    loadedDaySignatureRef.current = `${currentRoom.id}:${activeDayNum}:null`;
+    const result = await saveDayData(currentRoom, activeDayNum, null);
     setRooms(getLocalRooms());
     setSaveToast(
       result.synced
@@ -221,38 +226,29 @@ export const AdminView: React.FC = () => {
       !editCouponText.trim() &&
       !editRiddleQuestion.trim();
 
-    const newDays = { ...currentRoom.days };
-
     const parsedOptions = editRiddleOptions
       .split('\n')
       .map((s) => s.trim())
       .filter(Boolean);
 
-    if (isCompletelyEmpty) {
-      delete newDays[activeDayNum];
-    } else {
-      newDays[activeDayNum] = {
-        dayNumber: activeDayNum,
-        title: editTitle.trim(),
-        message: editMessage.trim(),
-        surpriseType: editSurpriseType,
-        imageUrl: editImageUrl.trim() || undefined,
-        youtubeUrl: editYoutubeUrl.trim() || undefined,
-        couponText: editCouponText.trim() || undefined,
-        couponCount: editCouponCount.trim() || '1+',
-        riddleQuestion: editRiddleQuestion.trim() || undefined,
-        riddleOptions: parsedOptions.length > 0 ? parsedOptions : undefined,
-        riddleAnswer: editRiddleAnswer.trim() || undefined,
-      };
-    }
+    const dayContent: DayContent | null = isCompletelyEmpty
+      ? null
+      : {
+          dayNumber: activeDayNum,
+          title: editTitle.trim(),
+          message: editMessage.trim(),
+          surpriseType: editSurpriseType,
+          imageUrl: editImageUrl.trim() || undefined,
+          youtubeUrl: editYoutubeUrl.trim() || undefined,
+          couponText: editCouponText.trim() || undefined,
+          couponCount: editCouponCount.trim() || '1+',
+          riddleQuestion: editRiddleQuestion.trim() || undefined,
+          riddleOptions: parsedOptions.length > 0 ? parsedOptions : undefined,
+          riddleAnswer: editRiddleAnswer.trim() || undefined,
+        };
 
-    const updatedRoom: RoomConfig = {
-      ...currentRoom,
-      days: newDays,
-      updatedAt: new Date().toISOString(),
-    };
-
-    const result = await saveRoomData(updatedRoom);
+    loadedDaySignatureRef.current = `${currentRoom.id}:${activeDayNum}:${JSON.stringify(dayContent)}`;
+    const result = await saveDayData(currentRoom, activeDayNum, dayContent);
     setRooms(getLocalRooms());
     setSaveToast(
       result.synced
