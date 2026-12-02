@@ -36,7 +36,7 @@ export const AdminView: React.FC = () => {
   const [editRiddleOptions, setEditRiddleOptions] = useState<string>('');
   const [editRiddleAnswer, setEditRiddleAnswer] = useState('');
 
-  const [saveToast, setSaveToast] = useState(false);
+  const [saveToast, setSaveToast] = useState<{ ok: boolean; message: string } | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedCollaboratorLink, setCopiedCollaboratorLink] = useState(false);
   const [showNewRoomModal, setShowNewRoomModal] = useState(false);
@@ -200,10 +200,14 @@ export const AdminView: React.FC = () => {
     setEditRiddleOptions('');
     setEditRiddleAnswer('');
 
-    await saveRoomData(updatedRoom);
+    const result = await saveRoomData(updatedRoom);
     setRooms(getLocalRooms());
-    setSaveToast(true);
-    setTimeout(() => setSaveToast(false), 2000);
+    setSaveToast(
+      result.synced
+        ? { ok: true, message: 'Cambios guardados y sincronizados' }
+        : { ok: false, message: `Guardado solo local (error en la nube: ${result.error || 'sin conexión'})` }
+    );
+    setTimeout(() => setSaveToast(null), result.synced ? 2500 : 6000);
   };
 
   const handleSaveDay = async () => {
@@ -248,10 +252,14 @@ export const AdminView: React.FC = () => {
       updatedAt: new Date().toISOString(),
     };
 
-    await saveRoomData(updatedRoom);
+    const result = await saveRoomData(updatedRoom);
     setRooms(getLocalRooms());
-    setSaveToast(true);
-    setTimeout(() => setSaveToast(false), 2000);
+    setSaveToast(
+      result.synced
+        ? { ok: true, message: 'Cambios guardados y sincronizados' }
+        : { ok: false, message: `Guardado solo local (error en la nube: ${result.error || 'sin conexión'})` }
+    );
+    setTimeout(() => setSaveToast(null), result.synced ? 2500 : 6000);
   };
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -914,10 +922,12 @@ export const AdminView: React.FC = () => {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-6 right-6 z-50 p-3.5 rounded-card bg-[#1a0408] border border-[#e8bc66]/50 text-white shadow-modal flex items-center gap-2 animate-in fade-in"
+          className={`fixed bottom-6 right-6 z-50 max-w-sm p-3.5 rounded-card bg-[#1a0408] border text-white shadow-modal flex items-center gap-2 animate-in fade-in ${
+            saveToast.ok ? 'border-[#e8bc66]/50' : 'border-red-400/70'
+          }`}
         >
-          <Check className="w-4 h-4 text-emerald-400 stroke-[2]" />
-          <span className="text-xs font-medium">Cambios guardados con éxito</span>
+          <Check className={`w-4 h-4 stroke-[2] flex-shrink-0 ${saveToast.ok ? 'text-emerald-400' : 'text-red-400'}`} />
+          <span className="text-xs font-medium">{saveToast.message}</span>
         </div>
       )}
 

@@ -16,7 +16,8 @@ interface CalendarViewProps {
 
 export const CalendarView: React.FC<CalendarViewProps> = ({ roomId }) => {
   const [room, setRoom] = useState<RoomConfig | null>(null);
-  const [selectedDay, setSelectedDay] = useState<{ number: number; content: DayContent } | null>(null);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [selectedDayNumber, setSelectedDayNumber] = useState<number | null>(null);
   const [openedDays, setOpenedDays] = useState<Record<number, boolean>>({});
   const [lockedNotice, setLockedNotice] = useState<string | null>(null);
   const [testMode, setTestMode] = useState<boolean>(() => {
@@ -26,16 +27,27 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ roomId }) => {
 
   useEffect(() => {
     syncServerTime();
+    setRoom(null);
+    setIsLoading(true);
 
-    const unsub = subscribeToRoom(roomId, (updatedRoom) => {
-      setRoom(updatedRoom);
-    });
+    const unsub = subscribeToRoom(
+      roomId,
+      (updatedRoom) => {
+        setRoom(updatedRoom);
+        setIsLoading(false);
+      },
+      () => {
+        setIsLoading(false);
+      }
+    );
 
     const savedOpened = localStorage.getItem(`adviento_opened_${roomId}`);
     if (savedOpened) {
       try {
         setOpenedDays(JSON.parse(savedOpened));
       } catch { }
+    } else {
+      setOpenedDays({});
     }
 
     return () => unsub();
@@ -48,18 +60,12 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ roomId }) => {
 
   const handleOpenDoor = (dayNumber: number) => {
     if (!room) return;
-    const existing = room.days[dayNumber];
-    const content: DayContent = existing || {
-      dayNumber,
-      title: `Día ${dayNumber}`,
-      message: 'Este día aún no tiene una sorpresa escrita.',
-    };
 
     const updated = { ...openedDays, [dayNumber]: true };
     setOpenedDays(updated);
     localStorage.setItem(`adviento_opened_${roomId}`, JSON.stringify(updated));
 
-    setSelectedDay({ number: dayNumber, content });
+    setSelectedDayNumber(dayNumber);
   };
 
   const handleResetProgress = () => {
@@ -86,6 +92,17 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ roomId }) => {
     setCopiedLink(true);
     setTimeout(() => setCopiedLink(false), 2000);
   };
+
+  if (isLoading && !room) {
+    return (
+      <div className="min-h-screen bg-canvas flex flex-col items-center justify-center p-6 text-center">
+        <SnowEffect />
+        <p className="text-sm font-serif text-[#eed08f]/85 animate-pulse">
+          Cargando calendario...
+        </p>
+      </div>
+    );
+  }
 
   if (!room) {
     const allRooms = getLocalRooms();
@@ -233,12 +250,18 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ roomId }) => {
         </div>
       </main>
 
-      {selectedDay && (
+      {selectedDayNumber !== null && (
         <DayModal
-          dayNumber={selectedDay.number}
-          content={selectedDay.content}
+          dayNumber={selectedDayNumber}
+          content={
+            room.days[selectedDayNumber] || {
+              dayNumber: selectedDayNumber,
+              title: `Día ${selectedDayNumber}`,
+              message: 'Este día aún no tiene una sorpresa escrita.',
+            }
+          }
           recipientName={room.recipientName}
-          onClose={() => setSelectedDay(null)}
+          onClose={() => setSelectedDayNumber(null)}
         />
       )}
     </div>
