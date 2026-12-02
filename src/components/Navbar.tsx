@@ -15,6 +15,7 @@ interface NavbarProps {
   copiedLink?: boolean;
   onCopyLink?: () => void;
   isAdmin?: boolean;
+  showAdminButton?: boolean;
   testMode?: boolean;
   onToggleTestMode?: () => void;
   roomId?: string;
@@ -28,6 +29,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   copiedLink = false,
   onCopyLink,
   isAdmin = false,
+  showAdminButton = false,
   testMode = false,
   onToggleTestMode,
   roomId,
@@ -133,14 +135,16 @@ export const Navbar: React.FC<NavbarProps> = ({
           )}
 
           {!isAdmin ? (
-            <a
-              href={roomId ? `#/admin?room=${roomId}` : '#/admin'}
-              className="h-8 w-8 sm:w-auto sm:px-3 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-xs text-white/70 hover:text-white flex items-center justify-center gap-1.5 transition-colors focus-ring backdrop-blur-sm shadow-sm"
-              title="Panel de administración"
-            >
-              <Settings className="w-3.5 h-3.5 stroke-[1.5]" />
-              <span className="hidden sm:inline text-[11px]">Admin</span>
-            </a>
+            showAdminButton && (
+              <a
+                href={roomId ? `#/admin?room=${roomId}` : '#/admin'}
+                className="h-8 w-8 sm:w-auto sm:px-3 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-xs text-white/70 hover:text-white flex items-center justify-center gap-1.5 transition-colors focus-ring backdrop-blur-sm shadow-sm"
+                title="Panel de administración"
+              >
+                <Settings className="w-3.5 h-3.5 stroke-[1.5]" />
+                <span className="hidden sm:inline text-[11px]">Admin</span>
+              </a>
+            )
           ) : (
             <a
               href="#/"

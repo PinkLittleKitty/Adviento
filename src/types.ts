@@ -26,15 +26,26 @@ export interface RoomConfig {
   days: Record<number, DayContent>;
   createdAt: string;
   updatedAt: string;
-  editPin?: string;
+  ownerUid?: string;
 }
 
-export type AdminRole = 'master' | 'editor';
-
-export interface AdminAuthSession {
-  role: AdminRole;
-  roomId?: string;
+export interface CollaboratorEntry {
+  email: string;
+  name?: string;
+  addedAt: string;
 }
+
+export interface RoomAccessConfig {
+  roomId: string;
+  ownerUid: string;
+  ownerEmail?: string;
+  collaboratorsEnabled: boolean;
+  collaboratorEmails: string[];
+  collaborators: CollaboratorEntry[];
+  updatedAt: string;
+}
+
+export type AdminRole = 'master' | 'editor' | 'none';
 
 export interface FirebaseConfigState {
   apiKey: string;
@@ -43,11 +54,4 @@ export interface FirebaseConfigState {
   storageBucket?: string;
   messagingSenderId?: string;
   appId: string;
-}
-
-export interface AppState {
-  rooms: Record<string, RoomConfig>;
-  activeRoomId: string;
-  adminPin: string;
-  firebaseConfig?: FirebaseConfigState;
 }

@@ -1,10 +1,16 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Lock, ArrowRight, Gift, KeyRound } from 'lucide-react';
 import { SnowEffect } from '../components/SnowEffect';
 import { CountdownTimer } from '../components/CountdownTimer';
+import { subscribeToAuthState } from '../services/authService';
 
 export const HomeView: React.FC = () => {
   const [roomCodeInput, setRoomCodeInput] = useState('');
+  const [isSignedIn, setIsSignedIn] = useState(false);
+
+  useEffect(() => {
+    return subscribeToAuthState((user) => setIsSignedIn(Boolean(user)));
+  }, []);
 
   const handleGoToRoom = (e: React.FormEvent) => {
     e.preventDefault();
@@ -26,13 +32,15 @@ export const HomeView: React.FC = () => {
           <div className="hidden sm:flex">
             <CountdownTimer />
           </div>
-          <a
-            href="#/admin"
-            className="h-8 px-3.5 rounded-pill bg-[#3a0912]/90 hover:bg-[#4d0c18] border border-[#e8bc66]/30 text-xs text-[#eed08f] hover:text-white flex items-center gap-1.5 transition-colors focus-ring shadow-sm"
-          >
-            <Lock className="w-3.5 h-3.5 stroke-[1.5]" />
-            <span>Admin</span>
-          </a>
+          {isSignedIn && (
+            <a
+              href="#/admin"
+              className="h-8 px-3.5 rounded-pill bg-[#3a0912]/90 hover:bg-[#4d0c18] border border-[#e8bc66]/30 text-xs text-[#eed08f] hover:text-white flex items-center gap-1.5 transition-colors focus-ring shadow-sm"
+            >
+              <Lock className="w-3.5 h-3.5 stroke-[1.5]" />
+              <span>Admin</span>
+            </a>
+          )}
         </div>
       </header>
 

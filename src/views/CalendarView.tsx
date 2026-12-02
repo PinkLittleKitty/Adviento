@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Check, Info, Share2 } from 'lucide-react';
 import { RoomConfig } from '../types';
 import { subscribeToRoom, getLocalRooms } from '../services/storageService';
+import { subscribeToAuthState } from '../services/authService';
 import { DoorCard } from '../components/DoorCard';
 import { DayModal } from '../components/DayModal';
 import { SnowEffect } from '../components/SnowEffect';
@@ -24,7 +25,15 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ roomId }) => {
     return localStorage.getItem('adviento_test_mode') === 'true';
   });
   const [copiedLink, setCopiedLink] = useState(false);
+  const [isSignedIn, setIsSignedIn] = useState(false);
   const [, setTimeSyncTick] = useState(0);
+
+  useEffect(() => {
+    const unsubAuth = subscribeToAuthState((user) => {
+      setIsSignedIn(Boolean(user));
+    });
+    return () => unsubAuth();
+  }, []);
 
   useEffect(() => {
     syncServerTime().then(() => setTimeSyncTick((n) => n + 1));
@@ -162,6 +171,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ roomId }) => {
         testMode={testMode}
         onToggleTestMode={handleToggleTestMode}
         roomId={roomId}
+        showAdminButton={isSignedIn}
         onResetProgress={totalOpened > 0 ? handleResetProgress : undefined}
       />
 

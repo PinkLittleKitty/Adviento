@@ -9,7 +9,7 @@ export default defineConfig({
       output: {
         manualChunks: {
           vendor: ['react', 'react-dom'],
-          firebase: ['firebase/app', 'firebase/firestore'],
+          firebase: ['firebase/app', 'firebase/firestore', 'firebase/auth'],
           icons: ['lucide-react', 'canvas-confetti'],
         },
       },

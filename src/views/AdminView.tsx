@@ -1,15 +1,22 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { User } from 'firebase/auth';
 import {
   Plus, Trash2, Copy, Check, Save, Settings,
-  Lock, KeyRound, Image, Music, Ticket, HelpCircle,
-  FileText, Database, Download, Upload, Eye, Globe, LogOut, Users
+  Lock, Image, Music, Ticket, HelpCircle,
+  FileText, Database, Download, Upload, Eye, Globe, LogOut, Users,
+  Shield, UserPlus, Mail
 } from 'lucide-react';
-import { RoomConfig, DayContent, ContentType, AdminAuthSession } from '../types';
+import { RoomConfig, DayContent, ContentType, RoomAccessConfig, AdminRole } from '../types';
 import {
-  getLocalRooms, saveRoomData, saveDayData, deleteRoomData, getAdminPin, setAdminPin,
+  getLocalRooms, saveRoomData, saveDayData, deleteRoomData,
   getSavedFirebaseConfig, saveFirebaseConfig, exportRoomsJson, importRoomsJson,
-  subscribeToAllRooms, getAdminAuthSession, setAdminAuthSession, validateAdminPinAsync
+  subscribeToAllRooms, subscribeToCollaboratorRooms, subscribeToRoomAccess,
+  saveRoomAccess, resolveMasterOwner
 } from '../services/storageService';
+import {
+  subscribeToAuthState, signInWithGoogle, signInWithEmail,
+  registerWithEmail, signOutUser, friendlyAuthError
+} from '../services/authService';
 import { createBlankRoom } from '../services/defaultData';
 import { Navbar } from '../components/Navbar';
 import { SnowEffect } from '../components/SnowEffect';
@@ -17,9 +24,15 @@ import { getTimezone, setTimezone, COMMON_TIMEZONES } from '../services/timeServ
 import { compressImageFile } from '../utils/imageCompressor';
 
 export const AdminView: React.FC = () => {
-  const [authSession, setAuthSession] = useState<AdminAuthSession | null>(() => getAdminAuthSession());
-  const [pinInput, setPinInput] = useState('');
-  const [pinError, setPinError] = useState('');
+  const [authUser, setAuthUser] = useState<User | null>(null);
+  const [authLoading, setAuthLoading] = useState<boolean>(true);
+  const [role, setRole] = useState<AdminRole>('none');
+  const [roleLoading, setRoleLoading] = useState<boolean>(false);
+  const [authError, setAuthError] = useState('');
+  const [authBusy, setAuthBusy] = useState(false);
+  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
+  const [emailInput, setEmailInput] = useState('');
+  const [passwordInput, setPasswordInput] = useState('');
 
   const [rooms, setRooms] = useState<Record<string, RoomConfig>>({});
   const [activeRoomId, setActiveRoomId] = useState<string>('mama');
@@ -48,50 +61,79 @@ export const AdminView: React.FC = () => {
   const [newRoomRecipient, setNewRoomRecipient] = useState('');
   const [cloneFromRoom, setCloneFromRoom] = useState<string>('');
 
-  const [roomEditPinInput, setRoomEditPinInput] = useState('');
-  const [roomEditPinSaved, setRoomEditPinSaved] = useState(false);
+  const [roomAccess, setRoomAccess] = useState<RoomAccessConfig | null>(null);
+  const [newCollabEmail, setNewCollabEmail] = useState('');
+  const [newCollabName, setNewCollabName] = useState('');
+  const [collabSaving, setCollabSaving] = useState(false);
+  const [collabNotice, setCollabNotice] = useState<string | null>(null);
 
-  const [newPin, setNewPin] = useState('');
   const [selectedTz, setSelectedTz] = useState(getTimezone());
   const [tzSavedNotice, setTzSavedNotice] = useState(false);
   const [firebaseConfigText, setFirebaseConfigText] = useState('');
   const [firebaseStatus, setFirebaseStatus] = useState<string>('');
 
-  const isMasterAdmin = authSession?.role === 'master';
-  const isAuthenticated = !!authSession;
+  const isMasterAdmin = role === 'master';
+  const isAuthenticated = !!authUser;
 
   const loadedDaySignatureRef = useRef<string>('');
 
   useEffect(() => {
-    let cancelled = false;
     const hash = window.location.hash || '';
     const qIndex = hash.indexOf('?');
     if (qIndex !== -1) {
       const params = new URLSearchParams(hash.slice(qIndex));
       const roomParam = params.get('room');
-      const pinParam = params.get('pin');
-      if (pinParam) {
-        validateAdminPinAsync(pinParam, roomParam || undefined).then((validation) => {
-          if (cancelled) return;
-          if (validation.valid && validation.role) {
-            const session: AdminAuthSession = { role: validation.role, roomId: validation.roomId };
-            setAdminAuthSession(session);
-            setAuthSession(session);
-            if (validation.roomId) {
-              setActiveRoomId(validation.roomId);
-            } else if (roomParam) {
-              setActiveRoomId(roomParam);
-            }
-          }
-        });
-      } else if (roomParam) {
+      if (roomParam) {
         setActiveRoomId(roomParam);
       }
     }
+  }, []);
+
+  useEffect(() => {
+    const unsub = subscribeToAuthState((user) => {
+      setAuthUser(user);
+      setAuthLoading(false);
+      if (!user) {
+        setRole('none');
+        setRooms({});
+      }
+    });
+    return () => unsub();
+  }, []);
+
+  useEffect(() => {
+    if (!authUser) return;
+    let cancelled = false;
+    setRoleLoading(true);
+
+    resolveMasterOwner(authUser.uid, authUser.email).then((res) => {
+      if (cancelled) return;
+      if (res.error) {
+        setAuthError(`Error de permisos en Firestore: ${res.error}`);
+        setRole('none');
+        setRoleLoading(false);
+        return;
+      }
+      if (res.isMaster) {
+        setRole('master');
+        setRoleLoading(false);
+        if (res.claimedNow) {
+          setSaveToast({
+            ok: true,
+            message: 'Cuenta registrada como administradora principal.',
+          });
+          setTimeout(() => setSaveToast(null), 4000);
+        }
+      } else {
+        setRole('editor');
+        setRoleLoading(false);
+      }
+    });
+
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [authUser]);
 
   useEffect(() => {
     if (showSettingsModal) {
@@ -104,32 +146,45 @@ export const AdminView: React.FC = () => {
   }, [showSettingsModal]);
 
   useEffect(() => {
-    const unsub = subscribeToAllRooms((loaded) => {
+    if (!authUser || role === 'none' || roleLoading) return;
+
+    if (role === 'master') {
+      const unsub = subscribeToAllRooms((loaded) => {
+        setRooms(loaded);
+        const roomKeys = Object.keys(loaded);
+        if (roomKeys.length > 0) {
+          setActiveRoomId((prev) => (loaded[prev] ? prev : roomKeys[0]));
+        }
+      });
+      return () => unsub();
+    }
+
+    const unsub = subscribeToCollaboratorRooms(authUser.email || '', (loaded) => {
       setRooms(loaded);
       const roomKeys = Object.keys(loaded);
       if (roomKeys.length > 0) {
-        if (authSession?.role === 'editor' && authSession.roomId) {
-          setActiveRoomId(authSession.roomId);
-        } else {
-          setActiveRoomId((prev) => (loaded[prev] ? prev : roomKeys[0]));
-        }
+        setActiveRoomId((prev) => (loaded[prev] ? prev : roomKeys[0]));
       }
     });
-
     return () => unsub();
-  }, [authSession]);
+  }, [authUser, role, roleLoading]);
 
-  const visibleRooms: Record<string, RoomConfig> = isMasterAdmin
-    ? rooms
-    : authSession?.roomId && rooms[authSession.roomId]
-      ? { [authSession.roomId]: rooms[authSession.roomId] }
-      : rooms;
+  useEffect(() => {
+    if (!isMasterAdmin || !activeRoomId) {
+      setRoomAccess(null);
+      return;
+    }
+    const unsub = subscribeToRoomAccess(activeRoomId, (access) => {
+      setRoomAccess(access);
+    });
+    return () => unsub();
+  }, [isMasterAdmin, activeRoomId]);
 
-  const currentRoom = visibleRooms[activeRoomId] || rooms[activeRoomId] || null;
+  const visibleRooms: Record<string, RoomConfig> = rooms;
+  const currentRoom = visibleRooms[activeRoomId] || null;
 
   useEffect(() => {
     if (currentRoom) {
-      setRoomEditPinInput(currentRoom.editPin || '');
       const dayData = currentRoom.days[activeDayNum];
       const signature = `${currentRoom.id}:${activeDayNum}:${JSON.stringify(dayData ?? null)}`;
       if (loadedDaySignatureRef.current === signature) {
@@ -160,34 +215,40 @@ export const AdminView: React.FC = () => {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [activeRoomId, activeDayNum, editTitle, editMessage, editSurpriseType, editImageUrl, editYoutubeUrl, editCouponText, editCouponCount, editRiddleQuestion, editRiddleOptions, editRiddleAnswer, rooms]);
 
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const hash = window.location.hash || '';
-    const qIndex = hash.indexOf('?');
-    const params = qIndex !== -1 ? new URLSearchParams(hash.slice(qIndex)) : new URLSearchParams();
-    const roomParam = params.get('room') || undefined;
-
-    const validation = await validateAdminPinAsync(pinInput, roomParam);
-    if (validation.valid && validation.role) {
-      const session: AdminAuthSession = { role: validation.role, roomId: validation.roomId };
-      setAdminAuthSession(session);
-      setAuthSession(session);
-      if (validation.roomId) {
-        setActiveRoomId(validation.roomId);
-      } else if (roomParam && rooms[roomParam]) {
-        setActiveRoomId(roomParam);
-      }
-      setPinError('');
-      setPinInput('');
-    } else {
-      setPinError('PIN incorrecto o no coincide con ninguna sala.');
+  const handleGoogleLogin = async () => {
+    setAuthError('');
+    setAuthBusy(true);
+    try {
+      await signInWithGoogle();
+    } catch (err) {
+      setAuthError(friendlyAuthError(err));
+    } finally {
+      setAuthBusy(false);
     }
   };
 
-  const handleLogout = () => {
-    setAdminAuthSession(null);
-    setAuthSession(null);
-    setPinInput('');
+  const handleEmailAuth = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError('');
+    setAuthBusy(true);
+    try {
+      if (authMode === 'register') {
+        await registerWithEmail(emailInput, passwordInput);
+      } else {
+        await signInWithEmail(emailInput, passwordInput);
+      }
+      setPasswordInput('');
+    } catch (err) {
+      setAuthError(friendlyAuthError(err));
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleLogout = async () => {
+    await signOutUser();
+    setAuthError('');
+    setPasswordInput('');
   };
 
   const handleClearDay = async () => {
@@ -205,12 +266,14 @@ export const AdminView: React.FC = () => {
     setEditRiddleAnswer('');
 
     loadedDaySignatureRef.current = `${currentRoom.id}:${activeDayNum}:null`;
-    const result = await saveDayData(currentRoom, activeDayNum, null);
-    setRooms(getLocalRooms());
+    const result = await saveDayData(currentRoom, activeDayNum, null, authUser?.uid);
+    if (isMasterAdmin) {
+      setRooms(getLocalRooms());
+    }
     setSaveToast(
       result.synced
         ? { ok: true, message: 'Cambios guardados y sincronizados' }
-        : { ok: false, message: `Guardado solo local (error en la nube: ${result.error || 'sin conexión'})` }
+        : { ok: false, message: `Error al sincronizar: ${result.error || 'sin permisos o sin conexión'}` }
     );
     setTimeout(() => setSaveToast(null), result.synced ? 2500 : 6000);
   };
@@ -248,12 +311,14 @@ export const AdminView: React.FC = () => {
         };
 
     loadedDaySignatureRef.current = `${currentRoom.id}:${activeDayNum}:${JSON.stringify(dayContent)}`;
-    const result = await saveDayData(currentRoom, activeDayNum, dayContent);
-    setRooms(getLocalRooms());
+    const result = await saveDayData(currentRoom, activeDayNum, dayContent, authUser?.uid);
+    if (isMasterAdmin) {
+      setRooms(getLocalRooms());
+    }
     setSaveToast(
       result.synced
         ? { ok: true, message: 'Cambios guardados y sincronizados' }
-        : { ok: false, message: `Guardado solo local (error en la nube: ${result.error || 'sin conexión'})` }
+        : { ok: false, message: `Error al sincronizar: ${result.error || 'sin permisos o sin conexión'}` }
     );
     setTimeout(() => setSaveToast(null), result.synced ? 2500 : 6000);
   };
@@ -289,7 +354,7 @@ export const AdminView: React.FC = () => {
         id: cleanId,
         name: newRoomName || `Calendario de ${newRoomRecipient || cleanId}`,
         recipientName: newRoomRecipient || cleanId,
-        editPin: Math.floor(1000 + Math.random() * 9000).toString(),
+        ownerUid: authUser?.uid,
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       };
@@ -297,11 +362,12 @@ export const AdminView: React.FC = () => {
       newRoom = createBlankRoom(
         cleanId,
         newRoomName || `Calendario de ${newRoomRecipient || cleanId}`,
-        newRoomRecipient || cleanId
+        newRoomRecipient || cleanId,
+        authUser?.uid
       );
     }
 
-    await saveRoomData(newRoom);
+    const result = await saveRoomData(newRoom, authUser?.uid);
     const updated = getLocalRooms();
     setRooms(updated);
     setActiveRoomId(cleanId);
@@ -310,6 +376,10 @@ export const AdminView: React.FC = () => {
     setNewRoomName('');
     setNewRoomRecipient('');
     setCloneFromRoom('');
+    if (!result.synced) {
+      setSaveToast({ ok: false, message: `Error al crear sala en la nube: ${result.error || 'sin permisos'}` });
+      setTimeout(() => setSaveToast(null), 6000);
+    }
   };
 
   const handleDeleteRoom = async () => {
@@ -337,41 +407,102 @@ export const AdminView: React.FC = () => {
 
   const copyCollaboratorLink = () => {
     if (!currentRoom) return;
-    const pin = currentRoom.editPin || '1224';
-    const link = `${window.location.origin}${window.location.pathname}#/admin?room=${activeRoomId}&pin=${pin}`;
+    const link = `${window.location.origin}${window.location.pathname}#/admin?room=${activeRoomId}`;
     navigator.clipboard.writeText(link);
     setCopiedCollaboratorLink(true);
     setTimeout(() => setCopiedCollaboratorLink(false), 2000);
   };
 
-  const handleSaveRoomEditPin = async () => {
-    if (!currentRoom || !isMasterAdmin) return;
-    const cleanPin = roomEditPinInput.trim();
-    if (cleanPin.length < 3) {
-      alert('El PIN de colaborador debe tener al menos 3 caracteres.');
+  const buildBaseAccess = (): RoomAccessConfig => ({
+    roomId: activeRoomId,
+    ownerUid: authUser?.uid || '',
+    ownerEmail: (authUser?.email || '').toLowerCase(),
+    collaboratorsEnabled: roomAccess?.collaboratorsEnabled ?? false,
+    collaboratorEmails: roomAccess?.collaboratorEmails ?? [],
+    collaborators: roomAccess?.collaborators ?? [],
+    updatedAt: new Date().toISOString(),
+  });
+
+  const handleToggleCollaborators = async () => {
+    if (!isMasterAdmin || !authUser || !currentRoom) return;
+    setCollabSaving(true);
+    setCollabNotice(null);
+    const base = buildBaseAccess();
+    const nextEnabled = !base.collaboratorsEnabled;
+    const res = await saveRoomAccess({
+      ...base,
+      collaboratorsEnabled: nextEnabled,
+    });
+    setCollabSaving(false);
+    if (!res.synced) {
+      setCollabNotice(`Error: ${res.error || 'No se pudo actualizar'}`);
+    } else {
+      setCollabNotice(nextEnabled ? 'Colaboradores activados para esta sala.' : 'Colaboradores desactivados. Solo vos podés editar.');
+      setTimeout(() => setCollabNotice(null), 3000);
+    }
+  };
+
+  const handleAddCollaborator = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!isMasterAdmin || !authUser || !currentRoom) return;
+    const normalized = newCollabEmail.trim().toLowerCase();
+    if (!normalized || !normalized.includes('@')) {
+      setCollabNotice('Ingresá un correo electrónico válido.');
       return;
     }
 
-    const updatedRoom: RoomConfig = {
-      ...currentRoom,
-      editPin: cleanPin,
-      updatedAt: new Date().toISOString(),
-    };
+    const base = buildBaseAccess();
+    if (base.collaboratorEmails.includes(normalized)) {
+      setCollabNotice('Ese correo ya está en la lista de colaboradores.');
+      return;
+    }
 
-    await saveRoomData(updatedRoom);
-    setRooms(getLocalRooms());
-    setRoomEditPinSaved(true);
-    setTimeout(() => setRoomEditPinSaved(false), 2000);
+    setCollabSaving(true);
+    setCollabNotice(null);
+    const res = await saveRoomAccess({
+      ...base,
+      collaboratorsEnabled: true,
+      collaboratorEmails: [...base.collaboratorEmails, normalized],
+      collaborators: [
+        ...base.collaborators,
+        {
+          email: normalized,
+          name: newCollabName.trim() || undefined,
+          addedAt: new Date().toISOString(),
+        },
+      ],
+    });
+    setCollabSaving(false);
+
+    if (res.synced) {
+      setNewCollabEmail('');
+      setNewCollabName('');
+      setCollabNotice('Colaborador agregado con éxito.');
+      setTimeout(() => setCollabNotice(null), 3000);
+    } else {
+      setCollabNotice(`Error al guardar: ${res.error || 'sin permisos'}`);
+    }
   };
 
-  const handleSavePin = () => {
-    if (!isMasterAdmin) return;
-    if (newPin.trim().length >= 4) {
-      setAdminPin(newPin.trim());
-      alert('PIN maestro actualizado con éxito');
-      setNewPin('');
+  const handleRemoveCollaborator = async (emailToRemove: string) => {
+    if (!isMasterAdmin || !authUser || !currentRoom) return;
+    const normalized = emailToRemove.toLowerCase();
+    setCollabSaving(true);
+    setCollabNotice(null);
+    const base = buildBaseAccess();
+    const remainingEmails = base.collaboratorEmails.filter((e) => e !== normalized);
+    const remainingEntries = base.collaborators.filter((c) => c.email.toLowerCase() !== normalized);
+    const res = await saveRoomAccess({
+      ...base,
+      collaboratorEmails: remainingEmails,
+      collaborators: remainingEntries,
+    });
+    setCollabSaving(false);
+    if (res.synced) {
+      setCollabNotice(`Acceso revocado para ${normalized}.`);
+      setTimeout(() => setCollabNotice(null), 3000);
     } else {
-      alert('El PIN debe tener al menos 4 caracteres');
+      setCollabNotice(`Error al revocar: ${res.error || 'sin permisos'}`);
     }
   };
 
@@ -450,6 +581,17 @@ export const AdminView: React.FC = () => {
     reader.readAsText(file);
   };
 
+  if (authLoading || roleLoading) {
+    return (
+      <div className="min-h-screen bg-canvas flex items-center justify-center p-4 relative">
+        <SnowEffect active={false} />
+        <p className="text-sm font-serif text-[#eed08f]/85 animate-pulse">
+          Verificando sesión...
+        </p>
+      </div>
+    );
+  }
+
   if (!isAuthenticated) {
     const hash = window.location.hash || '';
     const qIndex = hash.indexOf('?');
@@ -459,48 +601,139 @@ export const AdminView: React.FC = () => {
     return (
       <div className="min-h-screen bg-canvas flex items-center justify-center p-4 relative">
         <SnowEffect active={false} />
-        <div className="max-w-sm w-full bg-surface border border-borderMedium rounded-panel p-6 sm:p-7 shadow-modal relative z-10">
-          <div className="w-10 h-10 rounded-subtle bg-surfaceRaised border border-borderSubtle flex items-center justify-center mx-auto mb-4 text-secondary">
-            <Lock className="w-4 h-4 stroke-[1.5]" />
+        <div className="max-w-sm w-full bg-surface border border-borderMedium rounded-panel p-6 sm:p-7 shadow-modal relative z-10 space-y-5">
+          <div className="text-center">
+            <div className="w-10 h-10 rounded-subtle bg-surfaceRaised border border-borderSubtle flex items-center justify-center mx-auto mb-3 text-[#eed08f]">
+              <Shield className="w-4 h-4 stroke-[1.5]" />
+            </div>
+            <h1 className="text-xl font-serif font-medium text-primary mb-1">
+              Administración
+            </h1>
+            <p className="text-xs text-muted leading-relaxed">
+              {targetRoomParam
+                ? `Iniciá sesión con tu cuenta autorizada para editar la sala "${targetRoomParam}".`
+                : 'Iniciá sesión con tu cuenta de administrador o colaborador autorizado.'}
+            </p>
           </div>
 
-          <h1 className="text-xl font-serif font-medium text-center text-primary mb-1">
-            Administración
-          </h1>
-          <p className="text-xs text-center text-muted mb-6 leading-relaxed">
-            {targetRoomParam
-              ? `Ingresá el PIN de colaborador de la sala "${targetRoomParam}" o tu PIN maestro.`
-              : 'Ingresá el PIN maestro para ver todas las salas o el PIN de tu sala.'}
-          </p>
+          <button
+            type="button"
+            onClick={handleGoogleLogin}
+            disabled={authBusy}
+            className="w-full h-10 rounded-subtle bg-white text-[#1a1a1a] hover:bg-white/90 disabled:opacity-50 text-xs font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer focus-ring shadow-sm"
+          >
+            <span>Continuar con Google</span>
+          </button>
 
-          <form onSubmit={handleLogin} className="space-y-4">
+          <div className="flex items-center gap-3">
+            <div className="flex-1 h-px bg-borderSubtle" />
+            <span className="text-[11px] text-muted">o con correo</span>
+            <div className="flex-1 h-px bg-borderSubtle" />
+          </div>
+
+          <form onSubmit={handleEmailAuth} className="space-y-3">
             <div>
-              <label htmlFor="admin-pin-input" className="sr-only">PIN de Acceso</label>
+              <label htmlFor="admin-email-input" className="sr-only">Correo electrónico</label>
               <input
-                id="admin-pin-input"
-                type="password"
-                value={pinInput}
-                onChange={(e) => setPinInput(e.target.value)}
-                placeholder="PIN"
-                autoFocus
-                className="w-full h-10 bg-canvas text-primary border border-borderSubtle rounded-subtle px-3 text-center text-sm placeholder:text-muted/50 focus-ring font-mono tnum"
+                id="admin-email-input"
+                type="email"
+                required
+                value={emailInput}
+                onChange={(e) => setEmailInput(e.target.value)}
+                placeholder="tu@correo.com"
+                autoComplete="email"
+                className="w-full h-10 bg-canvas text-primary border border-borderSubtle rounded-subtle px-3 text-xs placeholder:text-muted/50 focus-ring"
               />
-              {pinError && <p className="text-xs text-crimson mt-1.5 text-center font-medium">{pinError}</p>}
             </div>
+
+            <div>
+              <label htmlFor="admin-password-input" className="sr-only">Contraseña</label>
+              <input
+                id="admin-password-input"
+                type="password"
+                required
+                minLength={6}
+                value={passwordInput}
+                onChange={(e) => setPasswordInput(e.target.value)}
+                placeholder="Contraseña (mín. 6 caracteres)"
+                autoComplete={authMode === 'register' ? 'new-password' : 'current-password'}
+                className="w-full h-10 bg-canvas text-primary border border-borderSubtle rounded-subtle px-3 text-xs placeholder:text-muted/50 focus-ring"
+              />
+            </div>
+
+            {authError && (
+              <p className="text-xs text-red-400 bg-red-950/40 border border-red-500/30 rounded-subtle p-2.5 text-center leading-relaxed">
+                {authError}
+              </p>
+            )}
 
             <button
               type="submit"
-              className="w-full h-10 rounded-subtle bg-crimson hover:bg-crimson-hover text-white text-xs font-medium transition-colors cursor-pointer focus-ring"
+              disabled={authBusy}
+              className="w-full h-10 rounded-subtle bg-crimson hover:bg-crimson-hover disabled:opacity-50 text-white text-xs font-medium transition-colors cursor-pointer focus-ring"
             >
-              Ingresar al panel
+              {authBusy
+                ? 'Ingresando...'
+                : authMode === 'register'
+                  ? 'Crear cuenta'
+                  : 'Iniciar sesión'}
             </button>
 
-            <div className="text-center pt-2">
-              <a href="#/" className="text-xs text-muted hover:text-primary transition-colors focus-ring rounded-subtle p-1">
-                ← Volver al inicio
+            <div className="flex items-center justify-between pt-1 text-[11px]">
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthMode(authMode === 'login' ? 'register' : 'login');
+                  setAuthError('');
+                }}
+                className="text-[#eed08f] hover:underline cursor-pointer"
+              >
+                {authMode === 'login' ? '¿No tenés cuenta? Crear una' : '¿Ya tenés cuenta? Iniciar sesión'}
+              </button>
+              <a href="#/" className="text-muted hover:text-primary transition-colors">
+                ← Inicio
               </a>
             </div>
           </form>
+        </div>
+      </div>
+    );
+  }
+
+  if (!isMasterAdmin && Object.keys(visibleRooms).length === 0) {
+    return (
+      <div className="min-h-screen bg-canvas flex items-center justify-center p-4 relative">
+        <SnowEffect active={false} />
+        <div className="max-w-sm w-full bg-surface border border-borderMedium rounded-panel p-6 sm:p-7 shadow-modal relative z-10 text-center space-y-4">
+          <div className="w-10 h-10 rounded-subtle bg-surfaceRaised border border-borderSubtle flex items-center justify-center mx-auto text-red-400">
+            <Lock className="w-4 h-4 stroke-[1.5]" />
+          </div>
+          <h1 className="text-lg font-serif font-medium text-primary">
+            Sin permisos de edición
+          </h1>
+          <p className="text-xs text-muted leading-relaxed">
+            Iniciaste sesión como <strong className="text-primary">{authUser?.email}</strong>, pero esta cuenta no tiene acceso de administrador ni está autorizada como colaboradora en ninguna sala.
+          </p>
+          {authError && (
+            <p className="text-xs text-red-400 bg-red-950/40 border border-red-500/30 rounded-subtle p-2.5 leading-relaxed">
+              {authError}
+            </p>
+          )}
+          <div className="flex flex-col gap-2 pt-1">
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="w-full h-9 rounded-subtle bg-crimson hover:bg-crimson-hover text-white text-xs font-medium transition-colors cursor-pointer focus-ring"
+            >
+              Cerrar sesión y cambiar de cuenta
+            </button>
+            <a
+              href="#/"
+              className="w-full h-9 rounded-subtle bg-surfaceRaised hover:bg-surfaceHighlight border border-borderSubtle text-xs text-secondary flex items-center justify-center transition-colors"
+            >
+              Volver al inicio
+            </a>
+          </div>
         </div>
       </div>
     );
@@ -934,14 +1167,14 @@ export const AdminView: React.FC = () => {
           aria-labelledby="collaborator-modal-title"
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-canvas/80 backdrop-blur-sm animate-in fade-in duration-150"
         >
-          <div className="max-w-md w-full bg-surface border border-borderMedium rounded-panel p-6 sm:p-7 shadow-modal space-y-4">
+          <div className="max-w-md w-full max-h-[90vh] overflow-y-auto bg-surface border border-borderMedium rounded-panel p-6 sm:p-7 shadow-modal space-y-4">
             <div className="flex items-center gap-2.5">
               <div className="w-8 h-8 rounded-full bg-[#e8bc66]/10 border border-[#e8bc66]/30 flex items-center justify-center text-[#eed08f]">
                 <Users className="w-4 h-4 stroke-[1.5]" />
               </div>
               <div>
                 <h3 id="collaborator-modal-title" className="text-base font-serif font-medium text-primary">
-                  Acceso de Colaborador
+                  Colaboradores autorizados
                 </h3>
                 <p className="text-xs text-muted">
                   Sala: <strong className="text-primary">{currentRoom.name}</strong> ({activeRoomId})
@@ -949,47 +1182,111 @@ export const AdminView: React.FC = () => {
               </div>
             </div>
 
-            <div className="p-3.5 rounded-card bg-canvas border border-borderSubtle space-y-2.5">
-              <span className="text-xs text-secondary font-medium block">
-                ¿Cómo funciona?
-              </span>
-              <p className="text-xs text-muted leading-relaxed">
-                Comparte este PIN o enlace con la persona a quien quieras permitirle editar <strong>únicamente este calendario</strong>. No podrá ver ni editar tus otras salas.
-              </p>
+            <div className="p-3.5 rounded-card bg-canvas border border-borderSubtle flex items-center justify-between gap-3">
+              <div>
+                <span className="text-xs text-primary font-medium block">
+                  Permitir colaboradores
+                </span>
+                <span className="text-[11px] text-muted leading-snug block mt-0.5">
+                  {roomAccess?.collaboratorsEnabled
+                    ? 'Solo los correos en la lista pueden editar los días.'
+                    : 'Desactivado. Solo tu cuenta puede editar esta sala.'}
+                </span>
+              </div>
+              <button
+                type="button"
+                disabled={collabSaving}
+                onClick={handleToggleCollaborators}
+                className={`h-8 px-3 rounded-pill text-xs font-medium border transition-colors cursor-pointer flex-shrink-0 ${
+                  roomAccess?.collaboratorsEnabled
+                    ? 'bg-emerald-500/20 border-emerald-500/50 text-emerald-300'
+                    : 'bg-surfaceRaised border-borderSubtle text-muted hover:text-primary'
+                }`}
+              >
+                {roomAccess?.collaboratorsEnabled ? 'Activado' : 'Desactivado'}
+              </button>
             </div>
 
-            <div className="p-3.5 rounded-card bg-canvas border border-borderSubtle space-y-2">
-              <label htmlFor="room-edit-pin" className="text-xs text-secondary font-medium block flex items-center justify-between">
-                <span>PIN de colaborador para esta sala:</span>
-                {roomEditPinSaved && (
-                  <span className="text-[10px] text-emerald-400 font-semibold flex items-center gap-1">
-                    <Check className="w-3 h-3 stroke-[2]" />
-                    PIN actualizado
-                  </span>
-                )}
-              </label>
+            <form onSubmit={handleAddCollaborator} className="p-3.5 rounded-card bg-canvas border border-borderSubtle space-y-2.5">
+              <span className="text-xs text-secondary font-medium flex items-center gap-1.5">
+                <UserPlus className="w-3.5 h-3.5 stroke-[1.5]" />
+                <span>Autorizar nuevo colaborador</span>
+              </span>
+              <input
+                type="email"
+                required
+                value={newCollabEmail}
+                onChange={(e) => setNewCollabEmail(e.target.value)}
+                placeholder="correo@ejemplo.com"
+                className="w-full h-8 bg-surface text-primary border border-borderSubtle rounded-subtle px-2.5 text-xs focus-ring"
+              />
               <div className="flex gap-2">
                 <input
-                  id="room-edit-pin"
                   type="text"
-                  value={roomEditPinInput}
-                  onChange={(e) => setRoomEditPinInput(e.target.value)}
-                  placeholder="PIN"
-                  className="flex-1 h-8 bg-surface text-primary border border-borderSubtle rounded-subtle px-2.5 text-xs font-mono focus-ring"
+                  value={newCollabName}
+                  onChange={(e) => setNewCollabName(e.target.value)}
+                  placeholder="Nombre (opcional)"
+                  className="flex-1 h-8 bg-surface text-primary border border-borderSubtle rounded-subtle px-2.5 text-xs focus-ring"
                 />
                 <button
-                  type="button"
-                  onClick={handleSaveRoomEditPin}
-                  className="h-8 px-3 rounded-subtle bg-surfaceRaised hover:bg-surfaceHighlight border border-borderSubtle text-xs text-secondary hover:text-primary transition-colors cursor-pointer focus-ring"
+                  type="submit"
+                  disabled={collabSaving}
+                  className="h-8 px-3.5 rounded-subtle bg-crimson hover:bg-crimson-hover disabled:opacity-50 text-white text-xs font-medium transition-colors cursor-pointer focus-ring"
                 >
-                  Guardar PIN
+                  Agregar
                 </button>
               </div>
+            </form>
+
+            {collabNotice && (
+              <p className="text-xs text-[#eed08f] bg-[#e8bc66]/10 border border-[#e8bc66]/30 rounded-subtle px-3 py-2">
+                {collabNotice}
+              </p>
+            )}
+
+            <div className="p-3.5 rounded-card bg-canvas border border-borderSubtle space-y-2">
+              <span className="text-xs text-secondary font-medium block">
+                Lista de colaboradores ({roomAccess?.collaborators?.length || 0})
+              </span>
+              {roomAccess && roomAccess.collaborators.length > 0 ? (
+                <div className="space-y-1.5">
+                  {roomAccess.collaborators.map((collab) => (
+                    <div
+                      key={collab.email}
+                      className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-subtle bg-surface border border-borderSubtle"
+                    >
+                      <div className="min-w-0">
+                        <div className="text-xs text-primary truncate flex items-center gap-1.5">
+                          <Mail className="w-3 h-3 text-muted flex-shrink-0" />
+                          <span className="truncate">{collab.email}</span>
+                        </div>
+                        {collab.name && (
+                          <span className="text-[11px] text-muted block truncate">{collab.name}</span>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        disabled={collabSaving}
+                        onClick={() => handleRemoveCollaborator(collab.email)}
+                        className="h-7 px-2 rounded-subtle bg-rose-950/40 hover:bg-rose-900/60 border border-rose-800/40 text-rose-300 text-[11px] flex items-center gap-1 cursor-pointer flex-shrink-0"
+                        title="Revocar acceso"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                        <span>Revocar</span>
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-xs text-muted italic">
+                  No hay colaboradores agregados. Solo vos podés editar esta sala.
+                </p>
+              )}
             </div>
 
             <div className="p-3.5 rounded-card bg-canvas border border-borderSubtle space-y-2">
               <span className="text-xs text-secondary font-medium block">
-                Enlace directo para el colaborador:
+                Enlace para colaboradores autorizados:
               </span>
               <button
                 type="button"
@@ -1004,12 +1301,12 @@ export const AdminView: React.FC = () => {
                 ) : (
                   <>
                     <Copy className="w-3.5 h-3.5 stroke-[2]" />
-                    <span>Copiar enlace de colaborador</span>
+                    <span>Copiar enlace de acceso</span>
                   </>
                 )}
               </button>
-              <p className="text-[11px] text-muted text-center pt-1">
-                Al abrir este enlace, tu colaborador entra directamente a editar esta sala sin ver nada más.
+              <p className="text-[11px] text-muted text-center pt-1 leading-relaxed">
+                Quien abra este enlace deberá iniciar sesión con uno de los correos que autorizaste arriba. Nadie más podrá entrar ni editar.
               </p>
             </div>
 
@@ -1134,27 +1431,17 @@ export const AdminView: React.FC = () => {
               Configuración y respaldos
             </h3>
 
-            <div className="p-3.5 rounded-card bg-canvas border border-borderSubtle space-y-2">
+            <div className="p-3.5 rounded-card bg-canvas border border-borderSubtle space-y-1.5">
               <span className="text-xs text-secondary block font-medium flex items-center gap-1.5">
-                <KeyRound className="w-3.5 h-3.5 stroke-[1.5]" />
-                <span>Cambiar PIN maestro de administración</span>
+                <Shield className="w-3.5 h-3.5 text-emerald-400 stroke-[1.5]" />
+                <span>Cuenta administradora</span>
               </span>
-              <div className="flex gap-2">
-                <input
-                  type="password"
-                  value={newPin}
-                  onChange={(e) => setNewPin(e.target.value)}
-                  placeholder="Nuevo PIN (mínimo 4 dígitos)"
-                  className="flex-1 h-8 bg-surface text-primary border border-borderSubtle rounded-subtle px-2.5 text-xs font-mono focus-ring"
-                />
-                <button
-                  type="button"
-                  onClick={handleSavePin}
-                  className="h-8 px-3 rounded-subtle bg-surfaceRaised hover:bg-surfaceHighlight border border-borderSubtle text-xs text-secondary hover:text-primary transition-colors cursor-pointer focus-ring"
-                >
-                  Guardar
-                </button>
-              </div>
+              <p className="text-xs text-primary font-mono truncate">
+                {authUser?.email || authUser?.uid}
+              </p>
+              <p className="text-[11px] text-muted leading-relaxed">
+                Protegido con Firebase Authentication y reglas de Firestore. Nadie sin autorización puede modificar tus calendarios.
+              </p>
             </div>
 
             <div className="p-3.5 rounded-card bg-canvas border border-borderSubtle space-y-2">

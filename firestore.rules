@@ -1,10 +1,90 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function hasOwnerConfig() {
+      return exists(/databases/$(database)/documents/app_config/owner);
+    }
+
+    function isMasterOwner() {
+      return isSignedIn()
+        && hasOwnerConfig()
+        && get(/databases/$(database)/documents/app_config/owner).data.ownerUid == request.auth.uid;
+    }
+
+    function isRoomOwner(roomId) {
+      return isSignedIn() && (
+        isMasterOwner()
+        || (
+          exists(/databases/$(database)/documents/rooms/$(roomId))
+          && get(/databases/$(database)/documents/rooms/$(roomId)).data.ownerUid == request.auth.uid
+        )
+      );
+    }
+
+    function isActiveCollaborator(roomId) {
+      return isSignedIn()
+        && request.auth.token.email != null
+        && exists(/databases/$(database)/documents/room_access/$(roomId))
+        && get(/databases/$(database)/documents/room_access/$(roomId)).data.collaboratorsEnabled == true
+        && request.auth.token.email.lower() in get(/databases/$(database)/documents/room_access/$(roomId)).data.collaboratorEmails;
+    }
+
+    match /app_config/owner {
+      allow get: if isSignedIn();
+      allow create: if isSignedIn()
+        && !hasOwnerConfig()
+        && request.resource.data.ownerUid == request.auth.uid;
+      allow update, delete: if false;
+    }
+
     match /rooms/{roomId} {
-      allow read: if true;
-      allow write: if request.resource.data.keys().hasAll(['id', 'name', 'recipientName', 'days'])
-                   && request.resource.data.id == roomId;
+      allow get: if true;
+      allow list: if isSignedIn() && (
+        isMasterOwner()
+        || resource.data.ownerUid == request.auth.uid
+      );
+
+      allow create: if isSignedIn()
+        && isMasterOwner()
+        && request.resource.data.keys().hasAll(['id', 'name', 'recipientName', 'days', 'ownerUid'])
+        && request.resource.data.id == roomId
+        && request.resource.data.ownerUid == request.auth.uid;
+
+      allow update: if isSignedIn() && (
+        (isRoomOwner(roomId) && request.resource.data.id == roomId)
+        || (
+          isActiveCollaborator(roomId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['days', 'updatedAt'])
+        )
+      );
+
+      allow delete: if isRoomOwner(roomId);
+    }
+
+    match /room_access/{roomId} {
+      allow read: if isSignedIn() && (
+        isMasterOwner()
+        || resource.data.ownerUid == request.auth.uid
+        || (
+          resource.data.collaboratorsEnabled == true
+          && request.auth.token.email != null
+          && request.auth.token.email.lower() in resource.data.collaboratorEmails
+        )
+      );
+
+      allow create: if isSignedIn()
+        && isMasterOwner()
+        && request.resource.data.roomId == roomId
+        && request.resource.data.ownerUid == request.auth.uid;
+
+      allow update, delete: if isSignedIn() && (
+        isMasterOwner()
+        || resource.data.ownerUid == request.auth.uid
+      );
     }
 
     match /{document=**} {
